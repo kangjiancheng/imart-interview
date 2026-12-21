@@ -1,5 +1,5 @@
 /* AI Agent 面试题库 offline app service worker: keeps the page, fonts and icons so it opens with no connection. */
-const V = "iv-shell-6b3c1f69e538";
+const V = "iv-shell-b791cab94137";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/fonts.css", "fonts/ibm-plex-mono-latin-400-normal.woff2", "fonts/ibm-plex-mono-latin-500-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())) });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("iv-shell-") && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())) });
