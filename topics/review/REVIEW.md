@@ -95,6 +95,6 @@
 
 ## DeepSeek Harness — Chinese text started (2026-12-22)
 - The intro page (23 blocks) and chapter 01 (227 blocks) now have Chinese; identical blocks elsewhere pick it up, 340 of 10,755 in all.
-- Chapters 02–27, R1–R6 and appendix A are still English only (about 190,000 words). Figures are English in every chapter.
-- 2026-12-22, later: chapters 01–27, appendix A and references R1–R3, R5 and R6 now have Chinese (8,933 of 10,259 blocks), with Chinese section titles. The source file lists at the end of each
+- At that point chapters 02–27, R1–R6 and appendix A were still English only (about 190,000 words). Figures are English in every chapter.
+- 2026-12-22, later: every chapter now has Chinese: the intro, chapters 01–27, appendix A and references R1–R6 (10,259 of 10,259 blocks), with Chinese section titles. Kept as they are in the Chinese view: figures, code, glossary term names (R6), package names, paths and error codes. In R4 the 300 "mounted by" cells follow a fixed pattern and were translated by rule, then spot-checked; the 407 path-only cells are copied unchanged. Section titles for ch20 and ch27 were shifted by one for a short time on 2026-12-22 (taken from a listing that skipped sections starting with a table) and were corrected the same day. The source file lists at the end of each
   chapter are no longer counted or translated: they are paths (`tools/kbzh.py`, `SRC`).
