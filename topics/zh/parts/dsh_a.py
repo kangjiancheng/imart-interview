@@ -12,7 +12,7 @@ D = {
                   'Chapters touched by an upgrade guide start with a "Changed after edition 6" box; every change is listed by version in the first chapter, "Staying current".') + '</li>'
    '<li>' + B('<b>脚本查不出来的</b>：一个文件还在，不代表里面的逻辑没变。34 章没有逐句对着新源码重新核对，正文里的文件行号仍是旧版本的。',
                   '<b>What a script cannot see</b>: a file that still exists may behave differently. The 34 chapters were not re-verified sentence by sentence against the new source, and the line numbers in the text still point at the old tag.') + '</li></ul></div>'),
- 'how': '<ul><li><b>先读第一章「版本对齐」</b>，知道哪些地方已经变了，再读正文。</li><li><b>一小时路线</b>：01 → 02 → 03 → 06 → 18，能讲清 harness 做什么、读懂一份会话日志、跟完一次 Web 会话。</li><li><b>中文怎么用</b>：部分名、章名、每章的「本章要点」和版本变化说明是中文。正文目前有中文的是本页开头、第 01–25 章，其中包括「一小时路线」和「一天路线」的全部章节（可以勾选左侧的「中英对照」）；其余章节的正文、所有的图和代码仍是英文原文，没有中文的段落在中文模式下直接显示英文。每章末尾的源文件清单是路径，不翻译。</li></ul>',
+ 'how': '<ul><li><b>先读第一章「版本对齐」</b>，知道哪些地方已经变了，再读正文。</li><li><b>一小时路线</b>：01 → 02 → 03 → 06 → 18，能讲清 harness 做什么、读懂一份会话日志、跟完一次 Web 会话。</li><li><b>中文怎么用</b>：部分名、章名、每章的「本章要点」和版本变化说明是中文。正文目前有中文的是本页开头、第 01–27 章（第 I–VII 部分的全部章节）（可以勾选左侧的「中英对照」）；其余章节的正文、所有的图和代码仍是英文原文，没有中文的段落在中文模式下直接显示英文。每章末尾的源文件清单是路径，不翻译。</li></ul>',
 },
 'parts': {'I': '基础', 'II': '插件机器', 'III': 'Agent 循环', 'IV': '模型面', 'V': '循环之外', 'VI': '产品形态', 'VII': '安全、可观测、可扩展', 'R': '参考附录', 'A': '附录'},
 'ch': {

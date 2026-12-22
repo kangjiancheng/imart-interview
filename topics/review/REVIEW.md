@@ -96,5 +96,5 @@
 ## DeepSeek Harness — Chinese text started (2026-12-22)
 - The intro page (23 blocks) and chapter 01 (227 blocks) now have Chinese; identical blocks elsewhere pick it up, 340 of 10,755 in all.
 - Chapters 02–27, R1–R6 and appendix A are still English only (about 190,000 words). Figures are English in every chapter.
-- 2026-12-22, later: chapters 01–25 now have Chinese (5,959 of 10,259 blocks), with Chinese section titles. The source file lists at the end of each
+- 2026-12-22, later: chapters 01–27 (all of Parts I–VII) now have Chinese (6,372 of 10,259 blocks), with Chinese section titles. The source file lists at the end of each
   chapter are no longer counted or translated: they are paths (`tools/kbzh.py`, `SRC`).
