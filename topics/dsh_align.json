@@ -1,0 +1,587 @@
+{
+ "old_tag": "dsh-v0.2.1-alpha.4",
+ "new_tag": "dsh-v0.3.0-rc.4-258-g9e7a095561",
+ "old_files": 16225,
+ "new_files": 26077,
+ "chapters": {
+  "ch01": {
+   "files": [
+    [
+     "packages/core/agent-loop/src/tool-calls.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch02": {
+   "files": [
+    [
+     "packages/client/connection/src/browser-auth.ts",
+     "packages/host/authentication-token/src/browser-auth.ts"
+    ]
+   ],
+   "names": []
+  },
+  "ch03": {
+   "files": [
+    [
+     "packages/client/connection/src/browser-auth.ts",
+     "packages/host/authentication-token/src/browser-auth.ts"
+    ]
+   ],
+   "names": []
+  },
+  "ch04": {
+   "files": [
+    [
+     "docs/postmortem/0001",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch05": {
+   "files": [
+    [
+     "packages/boot/app-boot/src/official-bundle-packages.ts",
+     ""
+    ],
+    [
+     "packages/client/ui-primitives/src/settings-form/form-model.ts",
+     "packages/client/ui-primitives/src/client/settings-form/form-model.ts"
+    ],
+    [
+     "packages/client/ui-primitives/src/Switch.tsx",
+     "packages/client/ui-primitives/src/client/Switch.tsx"
+    ]
+   ],
+   "names": []
+  },
+  "ch06": {
+   "files": [
+    [
+     "packages/core/session/src/tool-history.ts",
+     "packages/core/session-store/src/tool-history.ts"
+    ]
+   ],
+   "names": [
+    "executeToolCalls"
+   ]
+  },
+  "ch07": {
+   "files": [
+    [
+     "packages/experimental/tool-ralph/src/index.ts",
+     ""
+    ],
+    [
+     "packages/workflow/workflow-ptc/src/index.ts",
+     ""
+    ],
+    [
+     "packages/credentials/deepseek-account/src/account-tasks.ts",
+     "packages/llm/llm-deepseek-account/src/account-tasks.ts"
+    ],
+    [
+     "packages/experimental/ralph-bundle/cordis.patch.yml",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch08": {
+   "files": [],
+   "names": [
+    "setupAndPublish"
+   ]
+  },
+  "ch09": {
+   "files": [
+    [
+     "packages/core/session/src/tool-history.ts",
+     "packages/core/session-store/src/tool-history.ts"
+    ],
+    [
+     ".agents/notes/implemented/feature/2026-09-02-in-history-system-prompt-replacement.md",
+     ".agents/notes/archived/feature/2026-09-02-in-history-system-prompt-replacement.md"
+    ]
+   ],
+   "names": []
+  },
+  "ch10": {
+   "files": [
+    [
+     "packages/credentials/deepseek-account-platform/src/index.ts",
+     ""
+    ],
+    [
+     "packages/core/agent-loop/src/tool-calls.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch11": {
+   "files": [
+    [
+     "packages/core/agent-loop/src/tool-calls.ts",
+     ""
+    ],
+    [
+     "packages/client/shortcuts/src/config.ts",
+     ""
+    ]
+   ],
+   "names": [
+    "executeToolCalls"
+   ]
+  },
+  "ch12": {
+   "files": [
+    [
+     ".agents/notes/implemented/architecture/2026-09-20-dynamic-tool-updates.md",
+     ".agents/notes/archived/architecture/2026-09-20-dynamic-tool-updates.md"
+    ]
+   ],
+   "names": []
+  },
+  "ch13": {
+   "files": [
+    [
+     "packages/core/agent-loop/src/tool-calls.ts",
+     ""
+    ],
+    [
+     "apps/desktop-host/src/office.ts",
+     ""
+    ],
+    [
+     "packages/session/tool-working-directory/src/index.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch14": {
+   "files": [],
+   "names": []
+  },
+  "ch15": {
+   "files": [
+    [
+     "packages/workflow/tool-workflow/src/index.ts",
+     ""
+    ],
+    [
+     "packages/workflow/workflow-ptc/src/host.ts",
+     ""
+    ],
+    [
+     "packages/workflow/workflow-ptc/src/index.ts",
+     ""
+    ],
+    [
+     "packages/experimental/tool-ralph/src/index.ts",
+     ""
+    ],
+    [
+     "packages/core/tools/src/ptc.ts",
+     "packages/core/tool-registry-ptc/src/ptc.ts"
+    ],
+    [
+     "packages/experimental/agent-team/src/index.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch16": {
+   "files": [
+    [
+     "apps/desktop-host/src/office.ts",
+     ""
+    ],
+    [
+     "packages/hooks",
+     ""
+    ],
+    [
+     "packages/webhook",
+     ""
+    ],
+    [
+     "apps/cli/config/examples/github-review",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch17": {
+   "files": [
+    [
+     "packages/client/connection/src/browser-auth.ts",
+     "packages/host/authentication-token/src/browser-auth.ts"
+    ],
+    [
+     "packages/client/ui-primitives/src/markdown/incremental.ts",
+     "packages/client/ui-primitives/src/client/markdown/incremental.ts"
+    ],
+    [
+     "packages/client/ui-slots/src/index.ts",
+     ""
+    ],
+    [
+     "packages/preset/agent-preset/skills/cordis-plugin-development/templates/decoration",
+     ""
+    ],
+    [
+     "packages/client/modules/tests/node-half.client.spec.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch18": {
+   "files": [
+    [
+     ".agents/notes/implemented/architecture/2026-09-17-process-local-blank-sessions.md",
+     ".agents/notes/archived/architecture/2026-09-17-process-local-blank-sessions.md"
+    ],
+    [
+     "packages/client/shortcuts/src/config.ts",
+     ""
+    ],
+    [
+     "packages/core/agent-loop/src/tool-calls.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch19": {
+   "files": [],
+   "names": []
+  },
+  "ch20": {
+   "files": [
+    [
+     "packages/client/connection/src/browser-auth.ts",
+     "packages/host/authentication-token/src/browser-auth.ts"
+    ],
+    [
+     "packages/document/office-to-pdf/README.md",
+     ""
+    ],
+    [
+     "packages/credentials/deepseek-account-platform/src/index.ts",
+     ""
+    ],
+    [
+     ".agents/notes/implemented/architecture/2026-09-10-desktop-web-wrapper",
+     ""
+    ],
+    [
+     ".agents/notes/archived/architecture/2026-09-09-desktop-immediate-window-and-direct-start",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch21": {
+   "files": [
+    [
+     "packages/credentials/deepseek-account-platform/src/index.ts",
+     ""
+    ],
+    [
+     "apps/desktop/scripts/desktop-auto-update-environment.mjs",
+     "apps/desktop-publisher/src/desktop-auto-update-environment.mjs"
+    ]
+   ],
+   "names": []
+  },
+  "ch22": {
+   "files": [
+    [
+     "apps/desktop-host/src/office.ts",
+     ""
+    ],
+    [
+     "packages/skill/skill-office/assets/office-docx/SKILL.md",
+     ""
+    ],
+    [
+     "packages/core/agent-loop/src/tool-calls.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch23": {
+   "files": [
+    [
+     "packages/web/web-fetch-http/src/network.ts",
+     ""
+    ],
+    [
+     "packages/credentials/deepseek-account-platform/src/index.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "ch24": {
+   "files": [
+    [
+     "packages/extensions/tool-cordis/src/config.ts",
+     ""
+    ],
+    [
+     "packages/preset/agent-preset/skills/cordis-plugin-development/references/host-plugin.md",
+     "packages/preset/agent-preset/skills/dsh-doc/references/host-plugin.md"
+    ]
+   ],
+   "names": []
+  },
+  "ch25": {
+   "files": [
+    [
+     "packages/preset/agent-preset/skills/cordis-plugin-development/templates/decoration",
+     ""
+    ],
+    [
+     "packages/client/ui-slots/src/index.ts",
+     ""
+    ],
+    [
+     "packages/preset/agent-preset/skills/cordis-plugin-development/references/practices.md",
+     "packages/preset/agent-preset/skills/dsh-doc/references/practices.md"
+    ]
+   ],
+   "names": []
+  },
+  "ch26": {
+   "files": [
+    [
+     "packages/extensions/tool-cordis/src/providers.ts",
+     "packages/extensions/cordis-client-runner/src/client/providers.ts"
+    ]
+   ],
+   "names": []
+  },
+  "ch27": {
+   "files": [],
+   "names": []
+  },
+  "r1": {
+   "files": [
+    [
+     "packages/experimental/ralph-bundle/README.md",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "r2": {
+   "files": [
+    [
+     "packages/web/web-search-exa/src/index.ts",
+     ""
+    ],
+    [
+     "packages/document/office-to-pdf/src/index.ts",
+     ""
+    ],
+    [
+     "packages/workflow/workflow-ptc/src/index.ts",
+     ""
+    ],
+    [
+     "packages/experimental/tool-ralph/src/index.ts",
+     ""
+    ],
+    [
+     "packages/client/shortcuts/src/config.ts",
+     ""
+    ],
+    [
+     "packages/experimental/ralph-bundle/cordis.patch.yml",
+     ""
+    ],
+    [
+     "packages/web/web-search-perplexity/src/index.ts",
+     ""
+    ],
+    [
+     "packages/credentials/deepseek-account-platform/src/index.ts",
+     ""
+    ]
+   ],
+   "names": [
+    "maxConcurrentAgents",
+    "maxItemsPerCall",
+    "syncTimeoutMs"
+   ]
+  },
+  "r3": {
+   "files": [
+    [
+     "packages/core/agent-loop/src/tool-calls.ts",
+     ""
+    ],
+    [
+     "packages/session/tool-working-directory/src/index.ts",
+     ""
+    ],
+    [
+     "packages/web/web-fetch-http/src/network.ts",
+     ""
+    ],
+    [
+     "packages/client/connection/src/browser-auth.ts",
+     "packages/host/authentication-token/src/browser-auth.ts"
+    ],
+    [
+     "packages/document/office-to-pdf/src/types.ts",
+     ""
+    ],
+    [
+     "packages/credentials/deepseek-account/src/types.ts",
+     ""
+    ],
+    [
+     "packages/credentials/deepseek-account-platform/src/index.ts",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "r4": {
+   "files": [
+    [
+     "packages/code-runtime",
+     ""
+    ],
+    [
+     "apps/desktop-host/src/office.ts",
+     ""
+    ],
+    [
+     "packages/preset/agent-preset/skills/cordis-composition-reference/references/packages.md",
+     "packages/preset/agent-preset/skills/dsh-doc/references/packages.md"
+    ],
+    [
+     "packages/api/account-controller/src/index.ts",
+     ""
+    ],
+    [
+     "packages/api/session-controller/src/file-references.ts",
+     ""
+    ],
+    [
+     "packages/document/office-to-pdf/src/index.ts",
+     ""
+    ],
+    [
+     "packages/extensions/tool-cordis/src/api-catalog.ts",
+     ""
+    ],
+    [
+     "docs/graph-atlas.md",
+     ""
+    ],
+    [
+     "apps/cli/composition.md",
+     ""
+    ],
+    [
+     "docs/module-graph.md",
+     ""
+    ],
+    [
+     "docs/dependency-catalog.json",
+     ""
+    ],
+    [
+     "packages/workflow/workflow-ptc/src/guest-source.ts",
+     ""
+    ],
+    [
+     "packages/boot/app-boot/src/official-bundles.generated.ts",
+     ""
+    ]
+   ],
+   "names": [
+    "accountController",
+    "sessionFileReferences"
+   ]
+  },
+  "r5": {
+   "files": [
+    [
+     "packages/preset/agent-preset/skills/cordis-plugin-development/references/practices.md",
+     "packages/preset/agent-preset/skills/dsh-doc/references/practices.md"
+    ],
+    [
+     "packages/preset/agent-preset/skills/editing-cordis-compositions/SKILL.md",
+     ""
+    ]
+   ],
+   "names": []
+  },
+  "r6": {
+   "files": [
+    [
+     "packages/examples",
+     ""
+    ],
+    [
+     "packages/client/ui-slots/src/index.ts",
+     ""
+    ],
+    [
+     "packages/preset/agent-preset/skills/cordis-plugin-development",
+     ""
+    ],
+    [
+     "docs/event-producer-consumer.md",
+     ""
+    ],
+    [
+     ".agents/notes/implemented/architecture/2026-09-02-system-prompt-as-surface-node.md",
+     ".agents/notes/archived/architecture/2026-09-02-system-prompt-as-surface-node.md"
+    ]
+   ],
+   "names": []
+  },
+  "appA": {
+   "files": [
+    [
+     "packages/client/connection/src/browser-auth.ts",
+     "packages/host/authentication-token/src/browser-auth.ts"
+    ]
+   ],
+   "names": []
+  }
+ },
+ "files_cited": 903,
+ "files_gone": 61,
+ "files_rehomed": 16,
+ "names_cited": 816,
+ "names_gone": [
+  "accountController",
+  "executeToolCalls",
+  "maxConcurrentAgents",
+  "maxItemsPerCall",
+  "sessionFileReferences",
+  "setupAndPublish",
+  "syncTimeoutMs"
+ ],
+ "negative_still_absent": [
+  "stepLimit",
+  "safeStorage",
+  "crashReporter",
+  "setLoginItemSettings",
+  "globalShortcut"
+ ]
+}

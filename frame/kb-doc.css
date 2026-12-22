@@ -93,3 +93,14 @@ html[data-lang="en"] .kb-main .kb-note-zh{display:none}
 @media (max-width:600px){.kb-main .kb-chhead{flex-direction:column;gap:8px}.kb-main .kb-done{margin-top:0}}
 @media (prefers-reduced-motion:reduce){.kb-rail{transition:none}}
 @media print{.kb-rail,.kb-copy,.kb-done{display:none!important}.kb-app{display:block}.kb-main{max-width:none}}
+.kb-main .kb-upd details.kb-moved{margin:6px 0 2px}.kb-main .kb-upd details.kb-moved summary{cursor:pointer;font-weight:600}.kb-main .kb-upd details.kb-moved li{overflow-wrap:anywhere}
+
+/* lesson text in two languages (tools/kbzh.py): .kb-e = English block, .kb-z = its Chinese. "Both" shows the Chinese under the English. */
+.kb-bisw{display:flex;align-items:center;gap:8px;margin:2px 8px 10px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
+.kb-bisw[hidden]{display:none}
+.kb-bisw input{width:16px;height:16px;accent-color:var(--acc);margin:0}
+html.kb-bi[data-lang="zh"] .kb-main .kb-e,html.kb-bi[data-lang="en"] .kb-main .kb-z{display:revert!important}
+html.kb-bi .kb-main .kb-z{color:var(--muted);font-size:.93em}
+html.kb-bi .kb-main span.kb-z{display:block!important;margin-top:2px}
+html.kb-bi .kb-main p.kb-e{margin-bottom:.2em}
+html.kb-bi .kb-main p.kb-z{margin-top:0}

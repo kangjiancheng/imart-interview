@@ -5,7 +5,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kblib
 W = kblib.W
 G = json.load(open(os.path.join(W, 'dsh_guides.json'), encoding='utf-8'))
-GONE = [x.strip() for x in open(os.path.join(W, 'dsh_gone.txt'), encoding='utf-8') if x.strip()]
+ALIGN = json.load(open(os.path.join(W, 'dsh_align.json'), encoding='utf-8'))
+GONE = {}
+for c in ALIGN['chapters'].values():
+    for old, new in c['files']: GONE[old] = new
 TAG = 'dsh-v0.3.0-rc.4'
 BASE = 'https://github.com/deepseek-ai/deepseek-harness/blob/%s/docs/upgrade-guide' % TAG
 b = lambda zh, en: '<span class="zh">%s</span><span class="en">%s</span>' % (zh, en)
@@ -22,12 +25,14 @@ same = [
  ('每步最多重试次数', 'Retries per step', '5', 'packages/llm/llm/src/retry-policy.ts'),
  ('一轮的日志事件', 'Log events of a turn', '<code>turn/start</code> <code>request/header</code> <code>assistant/message</code> <code>tool/call</code> <code>tool/result</code> <code>step/end</code> <code>turn/end</code>', 'packages/session, packages/core'),
  ('两个收件箱队列', 'The two inbox queues', '<code>next-turn</code>, <code>next-step</code>', 'packages/core'),
+ ('并发工具调用上限', 'Parallel tool calls', '10（<code>maxParallelToolCalls</code>）', 'packages/core/tools/src/batch.ts'),
+ ('步数上限', 'Step limit', '没有 / none', 'packages/core/agent-loop'),
 ]
 o = ['<section class="kb-ch" id="dsh-changes" data-part="0|版本对齐" data-part-en="0|Staying current">'
      '<span class="kb-pt">%s</span><div class="kb-chhead"><h2 class="kb-h2"><span class="kb-no">0</span><span class="kb-tt">%s</span></h2><button type="button" class="kb-done"></button></div>'
      % (b('版本对齐 · 先读这一章', 'Staying current · read this first'), b('从 0.2.1-alpha.4 到 0.3.0-rc.4：哪些没变，哪些变了', 'From 0.2.1-alpha.4 to 0.3.0-rc.4: what held, what changed'))]
-o.append('<p>%s</p>' % b('手册第 6 版对照的是 2026-10-15 的 <code>dsh-v0.2.1-alpha.4</code>。这一章把它和 2026-12-17 的 <code>%s</code> 对齐。结论：<b>核心机制（循环、日志、压缩、重试）没变；工具执行、会话存储、子 agent、桌面端和插件接口变了很多。</b>' % TAG,
-   'Edition 6 of the manual was checked against <code>dsh-v0.2.1-alpha.4</code> (2026-10-15). This chapter lines it up with <code>%s</code> (2026-12-17). In short: <b>the core mechanisms (loop, log, compaction, retries) held; tool execution, session storage, subagents, the desktop app and the plugin APIs changed a lot.</b>' % TAG))
+o.append('<p>%s</p>' % b('手册第 6 版对照的是 2026-10-15 的 <code>dsh-v0.2.1-alpha.4</code>。这一章把它和 2026-12-17 的仓库（master，刚过 <code>%s</code>）对齐。结论：<b>核心机制（循环、日志、压缩、重试）没变；工具执行、会话存储、子 agent、桌面端和插件接口变了很多。</b>' % TAG,
+   'Edition 6 of the manual was checked against <code>dsh-v0.2.1-alpha.4</code> (2026-10-15). This chapter lines it up with the repository of 2026-12-17 (master, just after <code>%s</code>). In short: <b>the core mechanisms (loop, log, compaction, retries) held; tool execution, session storage, subagents, the desktop app and the plugin APIs changed a lot.</b>' % TAG))
 o.append(h3('same', '没变的：在最新源码里逐个核对过', 'What held: checked one by one in the latest source'))
 o.append('<div class="tblw"><table><thead><tr><th>%s</th><th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table></div>' % (
    b('机制', 'Mechanism'), b('值', 'Value'), b('在哪里', 'Where'), ''.join('<tr><td>%s</td><td>%s</td><td><code>%s</code></td></tr>' % (b(z, e), v, p) for z, e, v, p in same)))
@@ -46,10 +51,10 @@ o.append(ul([
 ]))
 o.append(h3('scope', '这次对齐做了什么，没做什么', 'What this check covers, and what it does not'))
 o.append(ul([
- ('做了：检查手册引用的 671 个源码路径；核对上表的默认值；读完 248 篇升级指南的标题和摘要，把影响正文的写进对应章节的变化框。', 'Done: checked the 671 source paths the manual cites; checked the defaults in the table above; read the title and summary of all 248 upgrade guides and added those that affect the text to a box in the matching chapter.'),
+ ('做了：用脚本检查手册引用的 903 个源码路径和 816 个名字（<code>tools/dsh_align.py</code>，以后每次升级重跑一遍即可）；核对上表的默认值；每条变化说明都对照了升级指南全文；读完 248 篇升级指南的标题和摘要，把影响正文的写进对应章节的变化框。', 'Done: a script checked the 903 source paths and 816 names the manual cites (<code>tools/dsh_align.py</code>; rerun it at each upgrade); the defaults in the table above were checked; every change note was checked against the full text of its upgrade guide; read the title and summary of all 248 upgrade guides and added those that affect the text to a box in the matching chapter.'),
  ('没做：没有逐句重新核对 34 章，没有重跑手册里的实验，也没有通读每篇升级指南全文。正文与变化框冲突时，以变化框为准；要写代码时，以升级指南和源码为准。', 'Not done: the 34 chapters were not re-verified sentence by sentence, the labs were not run again, and the upgrade guides were not all read in full. Where the text and a change box disagree, trust the box; before you write code, trust the guide and the source.'),
 ]))
-o.append('<details><summary>%s</summary><ul>%s</ul></details>' % (b('手册引用、但最新版已不在原路径的 %d 个文件' % len(GONE), 'The %d cited files that are no longer at their path' % len(GONE)), ''.join('<li><code>%s</code></li>' % html.escape(x) for x in GONE)))
+o.append('<details><summary>%s</summary><ul>%s</ul></details>' % (b('手册引用、但最新仓库里已不在原路径的 %d 个文件或目录（→ 后面是新位置）' % len(GONE), 'The %d cited files and folders that are no longer at their path (→ shows the new place)' % len(GONE)), ''.join('<li><code>%s</code>%s</li>' % (html.escape(k), (' → <code>%s</code>' % html.escape(v)) if v else '') for k, v in sorted(GONE.items()))))
 o.append(h3('all', '全部 %d 篇升级指南，按版本' % len(G), 'All %d upgrade guides, by version' % len(G)))
 o.append('<p>%s</p>' % b('标题来自仓库自带的中英文升级指南（MIT 许可，© 2026 DeepSeek），点开看原文。', 'Titles come from the repository\'s own upgrade guides (MIT License, © 2026 DeepSeek). Each links to the original.'))
 vs = []

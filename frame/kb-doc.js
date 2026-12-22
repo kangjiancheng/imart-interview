@@ -80,6 +80,13 @@
     if (!a || location.hash) { resume.style.display = 'none'; return }
     resume.href = '#' + id; resume.innerHTML = '<b>' + T('继续上次', 'Continue') + '</b> · ' + a.textContent.trim().slice(0, 60); resume.style.display = 'block';
   }
+  /* ---- both languages: the Chinese of each block under its English (only when the page has Chinese lesson text) ---- */
+  const bi = $('kb-bi');
+  if (bi && document.querySelector('.kb-z')) {
+    const cb = bi.querySelector('input'); bi.hidden = false; cb.checked = store('kb-bi') === '1';
+    const paintBi = () => root.classList.toggle('kb-bi', cb.checked); paintBi();
+    cb.addEventListener('change', () => { store('kb-bi', cb.checked ? '1' : '0'); paintBi() });
+  }
   /* ---- search: titles and the text under each heading ---- */
   let texts = null;
   const index = () => {

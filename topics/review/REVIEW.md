@@ -43,3 +43,30 @@
 - All 248 upgrade guides: title and description read (not every guide in full); the ones that touch the text are in `upd` (20 chapters).
 - NOT done: no sentence-by-sentence re-verification of the 34 chapters, labs not re-run, line numbers still point at the old tag.
 - NOT done for any of the three tutorials: a Chinese version of the body text.
+
+# Second review (2026-12-22)
+
+## Python — every example run, every paragraph read again while writing the Chinese
+- Ran all 220 Python blocks statement by statement in one namespace per section (Python 3.13.18, with anthropic, fastapi, pydantic,
+  httpx installed): 42 statements carry a value in a trailing comment and all 42 match what Python returns (6 flagged by the script
+  were comment styles such as "# 3.10+", read by hand). Most other statements are fragments that need names defined elsewhere
+  (204 NameError) or sit inside an async function (45): they cannot run alone and were only read.
+- Read all 965 text blocks again (they now each have a Chinese version). Three more corrections (`topics/zh/parts/python_fix3.py`):
+  * §0.2 Python 3.12 is "security fixes only since April 2025", not just "stable".
+  * §1 "Without `__init__.py` the import fails" contradicted the note below it: plain Python imports the folder as a namespace
+    package; pytest and mypy are what break.
+  * §15.6 the "gradual guarantee" was stated backwards: it says removing an annotation never adds an error.
+  * §31.10 a note that the model IDs in the examples (`claude-opus-5`, `claude-sonnet-5`) have newer successors; list IDs with `client.models.list()`.
+- Not checked: the 82 charts' labels (read with the text around them, not re-derived), and figures quoted from vendors (download counts, benchmark speeds).
+
+## DeepSeek Harness — checked by script against a full checkout (master 9e7a095561, 2026-12-17, just after dsh-v0.3.0-rc.4)
+- `tools/dsh_align.py`: 903 distinct files/folders cited -> 61 not at that path any more (16 with one clear new home); 816 distinct
+  function, constant and tool names -> 7 gone (executeToolCalls, setupAndPublish, accountController, sessionFileReferences and the three
+  workflow knobs); the 5 names the manual says are NOT used (stepLimit, safeStorage, crashReporter, setLoginItemSettings, globalShortcut) are still absent.
+- Tool batch execution moved from agent-loop/src/tool-calls.ts (executeToolCalls) to packages/core/tools/src/batch.ts (executeToolBatch);
+  DEFAULT_MAX_PARALLEL_TOOL_CALLS is still 10. No step limit in the agent loop (searched stepLimit / maxSteps / maxTurns).
+- All 42 change notes: every identifier in a note occurs in the full text of a guide of the version it cites; the error-code note
+  (JOB_BACKGROUND_DISABLED removed, run_code -> ABORTED, WEB_FETCH_*) and the private-address fetch note were read in the guides themselves.
+- Interview bank, DeepSeek chapter: 161 code names, all harness names still exist in the source.
+- Repository size corrected: 16,225 files at the old tag, 26,077 now.
+- Still not done: sentence-by-sentence re-verification of the 34 chapters; a file that still exists may behave differently.

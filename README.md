@@ -6,17 +6,19 @@ open it works with no connection.
 | Topic | Page | What is inside | Chinese / English |
 |---|---|---|---|
 | Interview · 面试题库 | `index.html` | 7 parts, 19 chapters, 225 questions, 31 charts | complete in both |
-| Python | `python.html` | 10 parts, 36 chapters: the language, asyncio, typing, LLM APIs, agent patterns, serving | Chinese titles, lesson titles and key points; English body |
+| Python | `python.html` | 10 parts, 36 chapters: the language, asyncio, typing, LLM APIs, agent patterns, serving | complete in both (965 text blocks); chart labels are English |
 | SQL | `sql.html` | 29 chapters: SQL from zero, PostgreSQL, pgvector, tables for agents, operations | Chinese titles, lesson titles and key points; English body |
-| DeepSeek Harness | `dsh.html` | 35 chapters: how the harness works; chapter 0 lists what changed up to dsh-v0.3.0-rc.4 | Chinese chapter titles, key points and change notes; English body |
+| DeepSeek Harness | `dsh.html` | 35 chapters: how the harness works; chapter 0 and a box in each chapter say what changed in the repository since the manual was written | Chinese chapter titles, key points and change notes; English body |
 
 Every page has the same frame: **top bar = topics**, **left sidebar = parts → chapters → lessons**, search,
-"mark done" progress, 中文 / EN switch (remembered across pages).
+"mark done" progress, 中文 / EN switch (remembered across pages). Where a lesson has Chinese text, the sidebar also offers
+"中英对照": the Chinese of each paragraph under its English.
 
 ## Folders
 - `source/` the pages of the claude.ai artifact `c9323029-3939-4faf-9c5b-b5d0f5494cb3`, exactly as uploaded there.
 - `topics/` what the Python, SQL and DeepSeek Harness pages are built from: `src/` (English originals), `zh/parts/*.py`
-  (Chinese layer and corrections), `review/REVIEW.md` (what was checked, how, and every correction).
+  (Chinese titles, key points and the corrections), `zh/body/TOPIC.json` (Chinese lesson text, one entry per paragraph),
+  `review/REVIEW.md` (what was checked, how, and every correction), `dsh_align.json` (the manual checked against its repo).
 - `frame/` the shared look: `topics.json` (the top bar), `kb.css`, `kb-doc.css`, `kb-doc.js`, and the chart kit.
 - `tools/` the scripts below. `fonts/` IBM Plex Mono (SIL Open Font License 1.1, from @fontsource/ibm-plex-mono).
 - At the root: built files (`*.html`, `sw.js`, `manifest.webmanifest`, `icon-*.png`). Never edit them by hand.
@@ -26,6 +28,9 @@ Every change to the artifact goes here too, in the same turn, and the other way 
 1. Edit. Interview: `source/index.html`, then `python3 tools/renumber.py`. Other topics: `topics/…`, then
    `python3 tools/zh_merge.py TOPIC` and `python3 tools/make_TOPIC.py` (DeepSeek Harness: `make_dsh_changes.py` first).
    Never edit `source/python.html`, `sql.html` or `dsh.html` directly: they are generated.
+   Chinese lesson text: `python3 tools/zh_body.py dump TOPIC CHAPTER` prints the English paragraphs with numbers; write the
+   Chinese against those numbers in a text file; `zh_body.py import TOPIC FILE`; build again. `zh_body.py todo TOPIC` lists
+   what is missing. The header of `tools/zh_body.py` shows the file format.
 2. `python3 tools/frame.py source` puts the current top bar and frame into every page.
 3. `python3 tools/build.py` writes the offline app. `python3 tools/t_app.py` tests it (phone, desktop, both languages, offline).
 4. Update the artifact with all files of `source/`, commit, push `main`.
@@ -45,9 +50,15 @@ Rules for every topic:
   current official source, and log it in `topics/review/REVIEW.md` with the date. Corrections go in `fix`
   (`[old text, new text, reason]`), so the original stays untouched and every change is visible.
 - **Both languages, each written naturally.** Same facts, own wording; never a sentence-by-sentence translation. If a
-  part exists in one language only, the page says so.
-- **DeepSeek Harness follows its repository.** On an update, compare with the latest tag of deepseek-ai/deepseek-harness, read the
-  new upgrade guides (`docs/upgrade-guide/`), refresh `topics/dsh_guides.json`, `dsh_gone.txt` and the `upd` notes.
+  part exists in one language only, the page says so. The Chinese follows the English paragraph by paragraph (so the two
+  can be shown together), but inside a paragraph it is written the way a Chinese engineer would say it: short sentences,
+  the usual Chinese terms (事件循环, 协程, 提示词缓存), and English kept for names people really say in English (`await`,
+  token, Agent, lock 文件). Code, inline code and numbers are never changed. When an English paragraph is corrected, its
+  Chinese no longer matches and the build shows that paragraph in English until the Chinese is rewritten.
+- **DeepSeek Harness follows its repository.** On an update: check out deepseek-ai/deepseek-harness in full, run
+  `python3 tools/dsh_align.py REPO_DIR` (every file and name the manual cites, checked against the checkout; writes
+  `topics/dsh_align.json`), read the new upgrade guides (`docs/upgrade-guide/`), refresh `topics/dsh_guides.json` and the
+  `upd` notes in `topics/zh/parts/dsh_a.py`, and check each note against the full text of its guide.
 - **This repository is public.** No employer internals and no links into private notes in the tutorial topics.
 
 ## The Interview page: adding, moving or deleting questions

@@ -8,7 +8,25 @@ s = kblib.rd(W, 'src', 'dsh', 'index.html')
 ZH = json.load(open(os.path.join(W, 'zh', 'dsh.json'), encoding='utf-8')) if os.path.exists(os.path.join(W, 'zh', 'dsh.json')) else {}
 ZP, ZC, ZL = ZH.get('parts', {}), ZH.get('ch', {}), ZH.get('h3', {})
 CHG = kblib.rd(W, 'zh', 'dsh_changes.html') if os.path.exists(os.path.join(W, 'zh', 'dsh_changes.html')) else ''
-UPD = ZH.get('upd', {})          # chapter id -> [html item, ...] : what changed after edition 6 that touches this chapter
+UPD = ZH.get('upd', {})
+ALIGN = json.load(open(os.path.join(W, 'dsh_align.json'), encoding='utf-8')) if os.path.exists(os.path.join(W, 'dsh_align.json')) else {'chapters': {}}
+
+
+def moved(sid):
+    """<details> listing the source files this chapter cites that are no longer at that path (tools/dsh_align.py)."""
+    c = ALIGN['chapters'].get(sid, {})
+    fs, ns = c.get('files', []), c.get('names', [])
+    if not fs and not ns:
+        return ''
+    li = []
+    for old, new in fs:
+        li.append('<li><code>%s</code> %s</li>' % (html.escape(old), ('→ <code>%s</code>' % html.escape(new)) if new else
+                  '<span class="zh">已不在这个路径（移走、改名或删除）</span><span class="en">no longer at this path (moved, renamed or removed)</span>'))
+    for n in ns:
+        li.append('<li><code>%s</code> <span class="zh">这个名字在最新源码里已经找不到</span><span class="en">this name no longer occurs in the source</span></li>' % html.escape(n))
+    return ('<details class="kb-moved"><summary><span class="zh">本章引用的源码里，%d 处已经对不上最新仓库</span><span class="en">%d source references in this chapter no longer match the repository</span></summary><ul>%s</ul></details>'
+            % (len(li), len(li), ''.join(li)))
+          # chapter id -> [html item, ...] : what changed after edition 6 that touches this chapter
 
 main = s[s.index('<main>') + 6:s.index('</main>')]
 rail = s[s.index('<nav class="rail"'):]
@@ -59,9 +77,11 @@ for sid, body in secs:
     if cz.get('g'):
         guide = '<div class="kb-guide"><p><span class="kb-gl">本章要点</span>%s</p><ul>%s</ul></div>' % (cz.get('s', ''), ''.join('<li>%s</li>' % g for g in cz['g']))
     upd = ''
-    if UPD.get(sid):
-        upd = ('<div class="kb-upd"><p><b class="kb-ul"><span class="zh">第 6 版之后的变化（已对照 dsh-v0.3.0-rc.4）</span><span class="en">Changed after edition 6 (checked against dsh-v0.3.0-rc.4)</span></b></p><ul>%s</ul>'
-               '<p><a href="#dsh-changes"><span class="zh">全部变化见「版本对齐」一章</span><span class="en">All changes: see "Staying current"</span></a></p></div>') % ''.join('<li>%s</li>' % x for x in UPD[sid])
+    mv = moved(sid)
+    if UPD.get(sid) or mv:
+        upd = ('<div class="kb-upd"><p><b class="kb-ul"><span class="zh">第 6 版之后的变化（对照 2026-12-17 的仓库）</span><span class="en">Changed after edition 6 (checked against the repository of 2026-12-17)</span></b></p>%s%s'
+               '<p><a href="#dsh-changes"><span class="zh">全部变化见「版本对齐」一章</span><span class="en">All changes: see "Staying current"</span></a></p></div>') % (
+                   ('<ul>%s</ul>' % ''.join('<li>%s</li>' % x for x in UPD[sid])) if UPD.get(sid) else '', mv)
     chapters.append(
         '<section class="kb-ch ch" id="%s" data-part="%s|%s" data-part-en="%s|%s">'
         '<span class="kb-pt"><span class="zh">%s · %s</span><span class="en">%s · %s</span>%s</span>'

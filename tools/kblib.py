@@ -124,6 +124,14 @@ def unify_fonts(css):
 
 def page(topic, title_zh, title_en, hero, chapters, doc_css='', doc_js='', rail_title=''):
     """The whole page of a tutorial topic. hero and chapters are html; doc_css is already scoped."""
+    import kbzh
+    both, st = kbzh.apply('<section class="kb-ch" id="%s-hero" data-hero>%s</section>\x04%s' % (topic, hero, chapters), topic)   # Chinese lesson text
+    hero, chapters = both.split('\x04', 1)
+    hero = re.sub(r'^<section class="kb-ch[^"]*" id="[^"]+" data-hero>|</section>$', '', hero)
+    st['chapters'].pop(topic + '-hero', None)
+    full = sum(1 for a, b in st['chapters'].values() if b and a == b)
+    print('  zh body: %d of %d text blocks; %d of %d chapters complete%s' % (st['zh'], st['units'], full, len(st['chapters']),
+          ('; %d Chinese blocks no longer match the English (see _unmatched after the next import)' % len(st['stale'])) if st['stale'] else ''))
     return '\n'.join([
         '<!doctype html>', '<html lang="zh-CN" data-lang="zh">', '<head>', '<meta charset="utf-8">', VIEWPORT,
         '<title>%s</title>' % html.escape(title_zh), FONTS, EARLY,
@@ -136,6 +144,7 @@ def page(topic, title_zh, title_en, hero, chapters, doc_css='', doc_js='', rail_
         '<div class="kb-rtitle">%s<small id="kb-prog"></small></div>' % rail_title,
         '<div class="kb-find"><input id="kb-q" type="search" autocomplete="off" aria-label="Search"></div>',
         '<span class="kb-hits" id="kb-hits" aria-live="polite"></span>',
+        '<label class="kb-bisw" id="kb-bi" hidden><input type="checkbox"><span class="zh">中英对照（英文在上，中文在下）</span><span class="en">Show Chinese under the English</span></label>',
         '<a class="kb-resume" id="kb-resume" href="#"></a>',
         '<nav id="kb-nav"></nav>', '</aside>',
         '<main class="kb-main doc-%s" id="main">' % topic, hero, chapters, '</main>', '</div>',

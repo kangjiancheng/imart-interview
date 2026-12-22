@@ -106,6 +106,7 @@ html[data-lang="zh"] .en,html[data-lang="en"] .zh{display:none!important}
 .kb-lang button+button{border-left:1px solid var(--line)}
 .kb-lang button[aria-pressed="true"]{background:var(--acc-bg);color:var(--acc)}
 .kb-top a:focus-visible,.kb-top button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (max-width:900px){.kb-topics a i{display:none}.kb-topics a{padding:0 12px}}
 @media (max-width:640px){.kb-brand{display:none}.kb-top{gap:8px;padding:0 10px}.kb-topics a{padding:0 11px}}
 @media print{.kb-top{display:none!important}}
 /* kb frame for tutorial topics: rail + reading column, chapter and lesson headings, Chinese guide, progress */
@@ -203,6 +204,17 @@ html[data-lang="en"] .kb-main .kb-note-zh{display:none}
 @media (max-width:600px){.kb-main .kb-chhead{flex-direction:column;gap:8px}.kb-main .kb-done{margin-top:0}}
 @media (prefers-reduced-motion:reduce){.kb-rail{transition:none}}
 @media print{.kb-rail,.kb-copy,.kb-done{display:none!important}.kb-app{display:block}.kb-main{max-width:none}}
+.kb-main .kb-upd details.kb-moved{margin:6px 0 2px}.kb-main .kb-upd details.kb-moved summary{cursor:pointer;font-weight:600}.kb-main .kb-upd details.kb-moved li{overflow-wrap:anywhere}
+
+/* lesson text in two languages (tools/kbzh.py): .kb-e = English block, .kb-z = its Chinese. "Both" shows the Chinese under the English. */
+.kb-bisw{display:flex;align-items:center;gap:8px;margin:2px 8px 10px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
+.kb-bisw[hidden]{display:none}
+.kb-bisw input{width:16px;height:16px;accent-color:var(--acc);margin:0}
+html.kb-bi[data-lang="zh"] .kb-main .kb-e,html.kb-bi[data-lang="en"] .kb-main .kb-z{display:revert!important}
+html.kb-bi .kb-main .kb-z{color:var(--muted);font-size:.93em}
+html.kb-bi .kb-main span.kb-z{display:block!important;margin-top:2px}
+html.kb-bi .kb-main p.kb-e{margin-bottom:.2em}
+html.kb-bi .kb-main p.kb-z{margin-top:0}
 </style>
 <!--/kb:head-->
 </head>
@@ -225,6 +237,7 @@ html[data-lang="en"] .kb-main .kb-note-zh{display:none}
 <div class="kb-rtitle"><span class="zh">SQL · PostgreSQL · pgvector</span><span class="en">SQL, PostgreSQL, pgvector</span><small id="kb-prog"></small></div>
 <div class="kb-find"><input id="kb-q" type="search" autocomplete="off" aria-label="Search"></div>
 <span class="kb-hits" id="kb-hits" aria-live="polite"></span>
+<label class="kb-bisw" id="kb-bi" hidden><input type="checkbox"><span class="zh">中英对照（英文在上，中文在下）</span><span class="en">Show Chinese under the English</span></label>
 <a class="kb-resume" id="kb-resume" href="#"></a>
 <nav id="kb-nav"></nav>
 </aside>
@@ -9161,6 +9174,13 @@ the DDL beneath it.</p></section><footer class="kb-foot"><span class="zh">来源
     if (!resume) return; const id = store('kb-pos-' + topic); const a = id && linkOf[id];
     if (!a || location.hash) { resume.style.display = 'none'; return }
     resume.href = '#' + id; resume.innerHTML = '<b>' + T('继续上次', 'Continue') + '</b> · ' + a.textContent.trim().slice(0, 60); resume.style.display = 'block';
+  }
+  /* ---- both languages: the Chinese of each block under its English (only when the page has Chinese lesson text) ---- */
+  const bi = $('kb-bi');
+  if (bi && document.querySelector('.kb-z')) {
+    const cb = bi.querySelector('input'); bi.hidden = false; cb.checked = store('kb-bi') === '1';
+    const paintBi = () => root.classList.toggle('kb-bi', cb.checked); paintBi();
+    cb.addEventListener('change', () => { store('kb-bi', cb.checked ? '1' : '0'); paintBi() });
   }
   /* ---- search: titles and the text under each heading ---- */
   let texts = null;
