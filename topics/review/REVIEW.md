@@ -92,3 +92,7 @@
      `random()`) rewrites. Tested on 16.15 by comparing `pg_relation_filenode` before and after each `ALTER TABLE`.
 - Chinese text: 1,215 of 1,215 text blocks in 29 chapters, plus about 130 short table labels. SQL statements, result tables and
   product names stay as they are.
+
+## DeepSeek Harness — Chinese text started (2026-12-22)
+- The intro page (23 blocks) and chapter 01 (227 blocks) now have Chinese; identical blocks elsewhere pick it up, 340 of 10,755 in all.
+- Chapters 02–27, R1–R6 and appendix A are still English only (about 190,000 words). Figures are English in every chapter.
