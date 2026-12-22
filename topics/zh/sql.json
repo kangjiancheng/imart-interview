@@ -109,12 +109,27 @@
    "`WITH CHECK` validates rows being inserted or\nupdated — without it, a user could insert a row belonging to someone else and then never see it again.",
    "`WITH CHECK` validates rows being inserted or\nupdated. If you leave it out, PostgreSQL reuses the `USING` expression for writes, so this policy would behave\nthe same; write it out anyway, because the two rules often differ (anyone on the team may read a row, only its\nowner may change it) and then a missing `WITH CHECK` lets a user write rows they can never see again.",
    "Part 23: a policy with only USING is also applied to written rows; the old sentence said otherwise"
+  ],
+  [
+   "Because \"is 1 not in {1, unknown}?\" is unknown.",
+   "Because for any other value the question becomes \"is 2 not in {1, unknown}?\", and the answer to that is unknown, never true.",
+   "Part 9: for the value 1 itself the answer is false, not unknown; the unknown case is every value that is not in the list"
+  ],
+  [
+   "Set it inside the transaction, always with `SET LOCAL`:",
+   "Set it inside the transaction and local to it: `SET LOCAL`, or its function form `set_config(name, value, true)` when the value arrives as a bind parameter, as in the code below:",
+   "Part 23: the code under this sentence was corrected to set_config() in the first review; the sentence now says why"
+  ],
+  [
+   "| `ADD COLUMN … DEFAULT now()` | ❌ rewrites the table | add, backfill in batches, then set the default |",
+   "| `ADD COLUMN … DEFAULT now()` | ✅ instant (PG 11+): `now()` is worked out once, so every existing row gets the same time | — |\n| `ADD COLUMN … DEFAULT gen_random_uuid()` or any other volatile default | ❌ rewrites the table | add the column, backfill in batches, then set the default |",
+   "Part 25: now() is STABLE, not volatile, so PostgreSQL 11+ stores one value and does not rewrite; only volatile defaults (gen_random_uuid(), clock_timestamp(), random()) rewrite. Tested on PostgreSQL 16.15 by comparing pg_relation_filenode before and after"
   ]
  ],
  "hero": {
   "h1": "SQL、PostgreSQL 与 pgvector",
   "lede": "写给没写过 SQL、正在做 AI Agent 产品的开发者。全篇只用一份很小的数据集（3 个角色、4 个会话、11 条消息、5 次工具调用），每条查询都印出结果，每次写入都印出前后对比，小到可以用手指数着核对。",
-  "how": "<ul><li><b>四段路</b>：第 0–17 章学 SQL 本身；第 18–22 章反过来用 SQL 解释这份数据集，讲清 Agent 产品为什么需要这六张表；第 23–25 章是上线之后的事：安全、扛量、运维；最后是术语表和七周练习计划。</li><li><b>这一版核对过</b>：全部 237 段 SQL 用 PostgreSQL 的解析器过了一遍，74 条带结果表的查询在 PostgreSQL 16 上实际跑过并逐行比对，改正了 22 处（浮点结果、dense_rank、全文检索输出、SET LOCAL 不能带参数等）。</li><li><b>中文怎么用</b>：标题和目录中英双语，每章开头有中文「本章要点」，正文和 SQL 保留英文原文。</li></ul>"
+  "how": "<ul><li><b>四段路</b>：第 0–17 章学 SQL 本身；第 18–22 章反过来用 SQL 解释这份数据集，讲清 Agent 产品为什么需要这六张表；第 23–25 章是上线之后的事：安全、扛量、运维；最后是术语表和七周练习计划。</li><li><b>这一版核对过</b>：全部 237 段 SQL 用 PostgreSQL 的解析器过了一遍；带结果表的查询在 PostgreSQL 16 上实际跑过，76 条的结果和文中一致；另外 54 段没有结果表的语句也在事务里跑通后回滚。两次复核共改正 25 处（浮点结果、dense_rank、全文检索输出、SET LOCAL 不能带参数、DEFAULT now() 不会重写表等）。pgvector 那一章的查询没有实际运行，只是读过。</li><li><b>中文怎么用</b>：正文、表格和清单都有中文和英文两个版本，各自按自己的语言习惯写成；SQL 语句和查询结果保留原样。右上角切换语言；左侧目录上方勾选「中英对照」，可以把中文显示在每段英文下面，顺便练技术英语。</li></ul>"
  },
  "ch": {
   "glance": {

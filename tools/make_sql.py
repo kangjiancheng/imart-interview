@@ -150,8 +150,8 @@ hero.append('</div>')
 kit_css, _ = kblib.chart_assets()
 tok = re.findall(r'(?:@media[^{]*\{\s*)?:root[^{]*\{[^}]*\}\s*\}?', kit_css)   # only the colour tokens of the chart kit
 css = '\n'.join(tok) + '\n' + kblib.rd(kblib.FRAME, 'kb-prose.css')
-foot = ('<footer class="kb-foot"><span class="zh">来源：Jace 的笔记《SQL / PostgreSQL / pgvector 完全教程》（Part 0–22 原文，Part 23–25 为 2026-08-10 补写；2026-12-21 在 PostgreSQL 16 上逐条复核并并入知识库）。正文为英文原文，每章开头有中文要点。</span>'
-        '<span class="en">Source: Jace\'s note "SQL, PostgreSQL, and pgvector: A Complete Tutorial" (Parts 0–22 original, Parts 23–25 added 2026-08-10; re-checked on PostgreSQL 16 and brought into the library on 2026-12-21).</span></footer>')
+foot = ('<footer class="kb-foot"><span class="zh">来源：Jace 的笔记《SQL / PostgreSQL / pgvector 完全教程》（Part 0–22 原文，Part 23–25 为 2026-08-10 补写；2026-12-21 在 PostgreSQL 16 上逐条复核并并入知识库）。2026-12-22 第二次复核，并写了完整的中文正文；SQL 语句和查询结果保留原样。</span>'
+        '<span class="en">Source: Jace\'s note "SQL, PostgreSQL, and pgvector: A Complete Tutorial" (Parts 0–22 original, Parts 23–25 added 2026-08-10; re-checked on PostgreSQL 16 and brought into the library on 2026-12-21; reviewed again, with a full Chinese text, on 2026-12-22).</span></footer>')
 page = kblib.page('sql', 'SQL · PostgreSQL · pgvector', 'SQL, PostgreSQL and pgvector', '\n'.join(hero), '\n'.join(secs) + foot, css, '',
                   '<span class="zh">SQL · PostgreSQL · pgvector</span><span class="en">SQL, PostgreSQL, pgvector</span>')
 page = page.replace('<main class="kb-main doc-sql"', '<main class="kb-main kb-prose doc-sql"')

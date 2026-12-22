@@ -70,3 +70,25 @@
 - Interview bank, DeepSeek chapter: 161 code names, all harness names still exist in the source.
 - Repository size corrected: 16,225 files at the old tag, 26,077 now.
 - Still not done: sentence-by-sentence re-verification of the 34 chapters; a file that still exists may behave differently.
+
+## SQL — second run on PostgreSQL 16.15 (2026-12-22), on the corrected text
+- Result tables: 76 printed results match the server exactly. 9 differ only in how the page writes things (a "…" row for the rest of a
+  long result, `NULL` shown as a word, *(no rows)*, "…" for a cut-off string, a prose table that follows a query). 15 need columns
+  the six Part 1 tables do not have.
+- New: the 137 blocks without a result table were each run inside a transaction and rolled back. 54 ran clean; 35 need the full
+  schema or an extension (jsonb content, embeddings, RLS); 15 contain placeholders ($1, …); 10 are transaction or maintenance
+  commands and were not run; 13 are deliberate fragments (a single column line, two ORDER BY alternatives); 1 is the page's own
+  "this fails" example (GROUP BY). The 4 CREATE TABLE blocks (at a glance, Part 4, Part 22 starter schema, Part 24 partitioning)
+  were run in an empty schema and are valid; the Part 5 INSERT works against the Part 4 DDL and the Part 4 "bad status" insert is
+  rejected by the CHECK constraint, as the page says.
+- pgvector is not installed on the test server, so Part 16's queries were read, not run.
+- Read again from start to end while writing the Chinese text. Three more corrections (`topics/zh/parts/sql_fix5.py`):
+  1. Part 9, why `NOT IN` with a NULL returns nothing: the page asked "is 1 not in {1, unknown}?", but for the value 1 the answer
+     is plain false. The unknown case is every other value, so the example now asks about 2.
+  2. Part 23, row-level security: the sentence said "always with `SET LOCAL`" above code that (since the first review) uses
+     `set_config(name, value, true)`. The sentence now names both and says when the function form is needed.
+  3. Part 25, the "safe as written?" table said `ADD COLUMN … DEFAULT now()` rewrites the table. It does not: `now()` is stable,
+     so PostgreSQL 11+ stores one value and returns at once. Only a volatile default (`gen_random_uuid()`, `clock_timestamp()`,
+     `random()`) rewrites. Tested on 16.15 by comparing `pg_relation_filenode` before and after each `ALTER TABLE`.
+- Chinese text: 1,215 of 1,215 text blocks in 29 chapters, plus about 130 short table labels. SQL statements, result tables and
+  product names stay as they are.

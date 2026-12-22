@@ -52,6 +52,7 @@ def to_md(inner):
 def is_prose(md):
     t = re.sub(r'``.+?``|`[^`]*`', ' ', md)
     t = re.sub(PASS, ' ', t)
+    t = re.sub(r'\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b', ' ', t)          # snake_case names are not prose
     return len(re.findall(r'[A-Za-z]{2,}', t)) >= 2
 
 
@@ -103,7 +104,7 @@ def scan(sec):
 
     def data_table(m):                      # a query result: every header is a column name (lower-case identifier)
         ths = [html.unescape(re.sub(r'<[^>]+>', '', t)).strip() for t in re.findall(r'<th\b[^>]*>(.*?)</th>', m.group(0), re.S)]
-        if ths and all(re.fullmatch(r'[a-z_?][a-z0-9_?.]*(\([^)]*\))?|\?column\?|…|\.\.\.', t) for t in ths):
+        if any(ths) and all(re.fullmatch(r'|[a-z_?][a-z0-9_?.]*(\([^)]*\))?|\?column\?|…|\.\.\.', t) for t in ths):
             masks.append(('data', m.group(0)))
             return '\x00%d\x00' % (len(masks) - 1)
         return m.group(0)
@@ -125,7 +126,7 @@ def scan(sec):
         if re.search(r'class="(?:zh|en)"', inner):                    # already holds both languages
             pos = close + len(tag) + 3; continue
         md, links = to_md(inner)
-        if not is_prose(md) and tag in ('th', 'td', 'dt') and 0 < len(md) <= 40 and '`' not in md and re.search(r'[A-Za-z]{3,}', md):
+        if not is_prose(md) and (tag in ('th', 'td', 'dt') or (tag == 'p' and re.fullmatch(r'\*\*[^*]{1,30}\*\*', md))) and 0 < len(md) <= 40 and '`' not in md and re.search(r'[A-Za-z]{3,}', md):
             shorts.append({'start': m.start(), 'end': close + len(tag) + 3, 'tag': tag, 'attrs': attrs, 'inner': inner, 'md': md, 'links': links})
         if is_prose(md):
             units.append({'start': m.start(), 'end': close + len(tag) + 3, 'tag': tag, 'attrs': attrs, 'inner': inner, 'md': md, 'links': links, 'key': key_of(md)})

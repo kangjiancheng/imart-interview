@@ -5,6 +5,8 @@ import decimal, re, subprocess, sys, json
 import os
 TOP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'topics')
 MD = open(os.path.join(TOP, 'src', 'sql', 'tutorial.md'), encoding='utf-8').read()
+for _old, _new, *_ in json.load(open(os.path.join(TOP, 'zh', 'sql.json'), encoding='utf-8')).get('fix', []):   # check the corrected text
+    MD = MD.replace(_old, _new)
 PSQL = ['psql', '-h', '/tmp/pgd', '-p', '5544', '-U', 'postgres', '-X', '-q', '-v', 'ON_ERROR_STOP=1']
 
 
@@ -169,3 +171,35 @@ for r in report:
 for r in report:
     if r['kind'] == 'mismatch':
         print('DIFF L%d %s | %s | rows exp/got %s headers_same=%s rows_same=%s' % (r['line'], r['chap'][:28], r['h3'][:40], r['rows'], r['headers_same'], r['rows_same']))
+
+# ---- second pass (2026-12-22): every block that was not compared above is run inside a transaction that is rolled back,
+#      to catch statements PostgreSQL rejects. Blocks that need columns or extensions the six Part 1 tables do not have
+#      (jsonb content, embeddings, RLS policies …) are counted as "needs the full schema", not as errors.
+ran = collections = None
+import collections
+kinds = collections.Counter(); problems = []
+for p in pairs:
+    code = p['code'].strip()
+    body = re.sub(r'--[^\n]*', '', code).strip()
+    first = body.split(None, 1)[0].upper() if body else ''
+    stmts = [s for s in re.split(r';\s*(?:\n|$)', body) if s.strip()]
+    compared = p['res'] is not None and first in ('SELECT', 'WITH', 'VALUES', 'TABLE') and len(stmts) == 1 and not re.search(r'\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\b', body)
+    if compared or not body:
+        continue
+    if re.search(r'\.\.\.|…|\$\d|<[a-z_ ]+>|:\w+\b(?<!::\w)', body) and not re.search(r'::', body) or re.search(r'\$\d|\.\.\.|…', body):
+        kinds['has placeholders ($1, …): not runnable as written'] += 1; continue
+    if re.search(r'\b(VACUUM|CREATE DATABASE|DROP DATABASE|CONCURRENTLY|REINDEX|pg_terminate|ALTER SYSTEM|COMMIT|BEGIN|ROLLBACK|SAVEPOINT)\b', body, re.I):
+        kinds['transaction or maintenance command: not run'] += 1; continue
+    rc, out, err = psql("SET timezone='UTC'; BEGIN;\n" + code + '\n;ROLLBACK;', fmt=False)
+    if rc == 0:
+        kinds['ran without error'] += 1; continue
+    msg = err.strip().split('\n')[0]
+    if re.search(r'does not exist|extension|type "vector"|not available', msg):
+        kinds['needs the full schema or an extension'] += 1
+    elif 'syntax error' in msg:
+        kinds['syntax error'] += 1; problems.append((p['line'], p['chap'][:28], p['h3'][:40], msg[:120], code[:160].replace('\n', ' ⏎ ')))
+    else:
+        kinds['other error'] += 1; problems.append((p['line'], p['chap'][:28], p['h3'][:40], msg[:120], code[:160].replace('\n', ' ⏎ ')))
+print('second pass:', dict(kinds))
+for x in problems:
+    print('  L%d %s | %s | %s\n     %s' % x)

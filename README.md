@@ -7,7 +7,7 @@ open it works with no connection.
 |---|---|---|---|
 | Interview · 面试题库 | `index.html` | 7 parts, 19 chapters, 225 questions, 31 charts | complete in both |
 | Python | `python.html` | 10 parts, 36 chapters: the language, asyncio, typing, LLM APIs, agent patterns, serving | complete in both (965 text blocks); chart labels are English |
-| SQL | `sql.html` | 29 chapters: SQL from zero, PostgreSQL, pgvector, tables for agents, operations | Chinese titles, lesson titles and key points; English body |
+| SQL | `sql.html` | 29 chapters: SQL from zero, PostgreSQL, pgvector, tables for agents, operations | complete in both (1,215 text blocks); SQL and result tables are not translated |
 | DeepSeek Harness | `dsh.html` | 35 chapters: how the harness works; chapter 0 and a box in each chapter say what changed in the repository since the manual was written | Chinese chapter titles, key points and change notes; English body |
 
 Every page has the same frame: **top bar = topics**, **left sidebar = parts → chapters → lessons**, search,

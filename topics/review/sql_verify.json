@@ -1,7 +1,7 @@
 [
  {
   "kind": "mismatch",
-  "line": 1136,
+  "line": 1129,
   "chap": "Part 3 — Reading data: `SELECT`",
   "h3": "Sorting: `ORDER BY`",
   "code": "SELECT session_id, seq, role FROM messages\nORDER BY session_id ASC, seq DESC;",
@@ -113,40 +113,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 1277,
-  "chap": "Part 4 — Creating tables: types and constraints",
-  "h3": "Data types and why they matter",
-  "code": "SELECT 0.1::real + 0.2::real AS float_result,\n       0.1::numeric + 0.2::numeric AS numeric_result;",
-  "expected_head": [
-   "float_result",
-   "numeric_result"
-  ],
-  "got_head": [
-   "float_result",
-   "numeric_result"
-  ],
-  "expected": [
-   [
-    "0.30000001192092896",
-    "0.3"
-   ]
-  ],
-  "got": [
-   [
-    "0.3",
-    "0.3"
-   ]
-  ],
-  "rows": [
-   1,
-   1
-  ],
-  "headers_same": true,
-  "rows_same": false
- },
- {
-  "kind": "mismatch",
-  "line": 2251,
+  "line": 2244,
   "chap": "Part 9 — `NULL`",
   "h3": "Why comparisons with `NULL` behave strangely",
   "code": "SELECT\n  NULL = NULL     AS eq,\n  NULL <> 'x'     AS neq,\n  5 + NULL        AS math,\n  'abc' || NULL   AS concat;",
@@ -180,7 +147,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 2342,
+  "line": 2335,
   "chap": "Part 9 — `NULL`",
   "h3": "`NULL` from empty aggregates",
   "code": "SELECT sum(input_tokens) AS total FROM messages WHERE session_id = 4;",
@@ -204,241 +171,8 @@
   "rows_same": false
  },
  {
-  "kind": "mismatch",
-  "line": 2939,
-  "chap": "Part 13 — Window functions",
-  "h3": "Ranking",
-  "code": "SELECT\n  id, session_id, seq, output_tokens,\n  row_number() OVER (PARTITION BY session_id ORDER BY seq) AS turn_position,\n  rank()       OVER (ORDER BY output_tokens DESC)          AS size_rank,\n  dense_rank() OVER (ORDER BY output_tokens DESC)          AS size_dense\nFROM messages\nORDER BY session_id, seq;",
-  "expected_head": [
-   "id",
-   "session_id",
-   "seq",
-   "output_tokens",
-   "turn_position",
-   "size_rank",
-   "size_dense"
-  ],
-  "got_head": [
-   "id",
-   "session_id",
-   "seq",
-   "output_tokens",
-   "turn_position",
-   "size_rank",
-   "size_dense"
-  ],
-  "expected": [
-   [
-    "1",
-    "1",
-    "1",
-    "0",
-    "1",
-    "6",
-    "5"
-   ],
-   [
-    "2",
-    "1",
-    "2",
-    "287",
-    "2",
-    "3",
-    "3"
-   ],
-   [
-    "3",
-    "1",
-    "3",
-    "0",
-    "3",
-    "6",
-    "5"
-   ],
-   [
-    "4",
-    "1",
-    "4",
-    "421",
-    "4",
-    "1",
-    "1"
-   ],
-   [
-    "5",
-    "2",
-    "1",
-    "0",
-    "1",
-    "6",
-    "5"
-   ],
-   [
-    "6",
-    "2",
-    "2",
-    "380",
-    "2",
-    "2",
-    "2"
-   ],
-   [
-    "7",
-    "3",
-    "1",
-    "0",
-    "1",
-    "6",
-    "5"
-   ],
-   [
-    "8",
-    "3",
-    "2",
-    "240",
-    "2",
-    "4",
-    "4"
-   ],
-   [
-    "9",
-    "3",
-    "3",
-    "0",
-    "3",
-    "6",
-    "5"
-   ],
-   [
-    "10",
-    "3",
-    "4",
-    "190",
-    "4",
-    "5",
-    "5"
-   ],
-   [
-    "11",
-    "3",
-    "5",
-    "0",
-    "5",
-    "6",
-    "5"
-   ]
-  ],
-  "got": [
-   [
-    "1",
-    "1",
-    "1",
-    "0",
-    "1",
-    "6",
-    "6"
-   ],
-   [
-    "2",
-    "1",
-    "2",
-    "287",
-    "2",
-    "3",
-    "3"
-   ],
-   [
-    "3",
-    "1",
-    "3",
-    "0",
-    "3",
-    "6",
-    "6"
-   ],
-   [
-    "4",
-    "1",
-    "4",
-    "421",
-    "4",
-    "1",
-    "1"
-   ],
-   [
-    "5",
-    "2",
-    "1",
-    "0",
-    "1",
-    "6",
-    "6"
-   ],
-   [
-    "6",
-    "2",
-    "2",
-    "380",
-    "2",
-    "2",
-    "2"
-   ],
-   [
-    "7",
-    "3",
-    "1",
-    "0",
-    "1",
-    "6",
-    "6"
-   ],
-   [
-    "8",
-    "3",
-    "2",
-    "240",
-    "2",
-    "4",
-    "4"
-   ],
-   [
-    "9",
-    "3",
-    "3",
-    "0",
-    "3",
-    "6",
-    "6"
-   ],
-   [
-    "10",
-    "3",
-    "4",
-    "190",
-    "4",
-    "5",
-    "5"
-   ],
-   [
-    "11",
-    "3",
-    "5",
-    "0",
-    "5",
-    "6",
-    "6"
-   ]
-  ],
-  "rows": [
-   11,
-   11
-  ],
-  "headers_same": true,
-  "rows_same": false
- },
- {
   "kind": "error",
-  "line": 3191,
+  "line": 3184,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "`jsonb` — flexible data inside a rigid table",
   "msg": "ERROR:  column \"input\" does not exist",
@@ -446,7 +180,7 @@
  },
  {
   "kind": "error",
-  "line": 3216,
+  "line": 3209,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "`jsonb` — flexible data inside a rigid table",
   "msg": "ERROR:  column \"input\" does not exist",
@@ -454,7 +188,7 @@
  },
  {
   "kind": "error",
-  "line": 3233,
+  "line": 3226,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "`jsonb` — flexible data inside a rigid table",
   "msg": "ERROR:  column \"input\" does not exist",
@@ -462,7 +196,7 @@
  },
  {
   "kind": "error",
-  "line": 3251,
+  "line": 3244,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "`jsonb` — flexible data inside a rigid table",
   "msg": "ERROR:  column m.content does not exist",
@@ -470,7 +204,7 @@
  },
  {
   "kind": "error",
-  "line": 3275,
+  "line": 3268,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "`jsonb` — flexible data inside a rigid table",
   "msg": "ERROR:  column \"content\" does not exist",
@@ -478,7 +212,7 @@
  },
  {
   "kind": "error",
-  "line": 3340,
+  "line": 3333,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "Full-text search",
   "msg": "ERROR:  column \"text_tsv\" does not exist",
@@ -486,7 +220,7 @@
  },
  {
   "kind": "error",
-  "line": 3423,
+  "line": 3416,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "Arrays",
   "msg": "ERROR:  column \"allowed_tools\" does not exist",
@@ -494,7 +228,7 @@
  },
  {
   "kind": "error",
-  "line": 3432,
+  "line": 3425,
   "chap": "Part 15 — PostgreSQL specifics",
   "h3": "Arrays",
   "msg": "ERROR:  column r.allowed_tools does not exist",
@@ -502,7 +236,7 @@
  },
  {
   "kind": "error",
-  "line": 3522,
+  "line": 3515,
   "chap": "Part 16 — pgvector",
   "h3": "Searching",
   "msg": "ERROR:  column \"embedding\" does not exist",
@@ -510,7 +244,7 @@
  },
  {
   "kind": "error",
-  "line": 3595,
+  "line": 3588,
   "chap": "Part 16 — pgvector",
   "h3": "Filtering — what a standalone vector database makes hard",
   "msg": "ERROR:  column m.embedding does not exist",
@@ -518,7 +252,7 @@
  },
  {
   "kind": "error",
-  "line": 3670,
+  "line": 3663,
   "chap": "Part 16 — pgvector",
   "h3": "Hybrid search — where real quality comes from",
   "msg": "ERROR:  column \"embedding\" does not exist",
@@ -526,7 +260,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 3969,
+  "line": 3962,
   "chap": "Part 18 — Why the agent tables look like this",
   "h3": "Field 1 — `role` and `source`: why a tool result has `role = 'user'`",
   "code": "SELECT id, role, source, text_content FROM messages WHERE session_id = 1 ORDER BY seq;",
@@ -603,7 +337,7 @@
  },
  {
   "kind": "error",
-  "line": 4318,
+  "line": 4313,
   "chap": "Part 18 — Why the agent tables look like this",
   "h3": "Field 8 — soft delete: why `DELETE` is usually the wrong verb",
   "msg": "ERROR:  column \"deleted_at\" does not exist",
@@ -611,7 +345,7 @@
  },
  {
   "kind": "error",
-  "line": 4364,
+  "line": 4359,
   "chap": "Part 18 — Why the agent tables look like this",
   "h3": "Field 9 — the summary and its watermark",
   "msg": "ERROR:  column s.last_summarized_message_id does not exist",
@@ -619,7 +353,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 4539,
+  "line": 4534,
   "chap": "Part 19 — Agent queries, with their results",
   "h3": "7. The latest message in each session",
   "code": "SELECT session_id, seq, role, status, text_content\nFROM (\n  SELECT m.*, row_number() OVER (PARTITION BY session_id ORDER BY seq DESC) AS rn\n  FROM messages m\n) ranked\nWHERE rn = 1\nORDER BY session_id;",
@@ -692,7 +426,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 4878,
+  "line": 4873,
   "chap": "Part 21 — Ten mistakes, before and after",
   "h3": "3. `NOT IN` with a `NULL` in the subquery",
   "code": "SELECT id, name FROM roles\nWHERE id NOT IN (SELECT role_id FROM sessions);    -- ✗",
@@ -720,7 +454,7 @@
  },
  {
   "kind": "error",
-  "line": 4919,
+  "line": 4914,
   "chap": "Part 21 — Ten mistakes, before and after",
   "h3": "4. `count(*)` where you meant `count(column)`",
   "msg": "ERROR:  missing FROM-clause entry for table \"s\"",
@@ -728,7 +462,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 5551,
+  "line": 5549,
   "chap": "Part 24 — Scale: what breaks between 1,000 rows and 100,000,000",
   "h3": "1. Pagination: `OFFSET` is a trap with a countdown",
   "code": "-- page 1: no cursor yet\nSELECT id, seq, text_content FROM messages\nWHERE session_id = 3\nORDER BY seq DESC\nLIMIT 2;",
@@ -775,7 +509,7 @@
  },
  {
   "kind": "error",
-  "line": 5586,
+  "line": 5584,
   "chap": "Part 24 — Scale: what breaks between 1,000 rows and 100,000,000",
   "h3": "1. Pagination: `OFFSET` is a trap with a countdown",
   "msg": "ERROR:  column \"user_id\" does not exist",
@@ -783,7 +517,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 5627,
+  "line": 5625,
   "chap": "Part 24 — Scale: what breaks between 1,000 rows and 100,000,000",
   "h3": "2. N+1: the app is slow and every query is fast",
   "code": "SELECT s.id, s.title, m.seq, m.text_content\nFROM   sessions s\nLEFT JOIN LATERAL (\n  SELECT seq, text_content\n  FROM   messages\n  WHERE  session_id = s.id\n  ORDER  BY seq DESC\n  LIMIT  1                    -- ← the per-session limit an ordinary JOIN cannot express\n) m ON true\nORDER BY s.last_activity_at DESC;",
@@ -860,7 +594,7 @@
  },
  {
   "kind": "mismatch",
-  "line": 6136,
+  "line": 6134,
   "chap": "Part 25 — Operations: changing it, watching it, restoring it",
   "h3": "4. `now()` is frozen — and it silently zeroes your metrics",
   "code": "-- what the clock actually does inside one transaction\nSELECT now() AS transaction_start, clock_timestamp() AS wall_clock;",
@@ -892,8 +626,8 @@
   ],
   "got": [
    [
-    "2026-12-21 05:25:11.937009+00",
-    "2026-12-21 05:25:11.93716+00"
+    "2026-12-22 05:21:02.816503+00",
+    "2026-12-22 05:21:02.816867+00"
    ]
   ],
   "rows": [
