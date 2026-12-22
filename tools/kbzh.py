@@ -23,6 +23,7 @@ MASKS = [('fig', re.compile(r'<svg\b.*?</svg>', re.S)), ('code', re.compile(r'<p
          ('x', re.compile(r'<div class="kb-(?:guide|upd)"[^>]*>.*?</div>|<div class="kb-panel zh">.*?</div>|<div class="kb-pills">.*?</div>', re.S)),
          ('x', re.compile(r'<span class="kb-pt">.*?</span>\s*<div class="kb-chhead">.*?</div>', re.S)),
          ('h', re.compile(r'<h3\b[^>]*>.*?</h3>', re.S))]
+SRC = re.compile(r'(<details class="src"[^>]*>\s*<summary\b.*?</summary>)(.*?)(</details>)', re.S)
 OPEN = re.compile(r'<(p|li|td|th|figcaption|dt|dd|h4|summary)\b([^>]*)>|<(div) (class="key")>')
 BLOCK_INSIDE = re.compile(r'<(?:p|div|ul|ol|table|pre|figure|h[1-6]|section|blockquote|details|dl|li|td|th|tr|dt|dd)\b|\x00')
 PASS = r'</?(?:span|kbd|sup|sub|wbr|br|small|mark)\b[^>]*>'
@@ -99,6 +100,11 @@ def scan(sec):
             return '\x00%d\x00' % (len(masks) - 1)
         return f
     s = sec
+
+    def src(m):                                     # per-chapter source lists are file paths: never translated
+        masks.append(('x', m.group(2)))
+        return m.group(1) + '\x00%d\x00' % (len(masks) - 1) + m.group(3)
+    s = SRC.sub(src, s)
     for kind, rx in MASKS:
         s = rx.sub(mask(kind), s)
 
