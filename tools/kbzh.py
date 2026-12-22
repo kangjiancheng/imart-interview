@@ -132,7 +132,7 @@ def scan(sec):
         if re.search(r'class="(?:zh|en)"', inner):                    # already holds both languages
             pos = close + len(tag) + 3; continue
         md, links = to_md(inner)
-        if not is_prose(md) and (tag in ('th', 'td', 'dt') or (tag == 'p' and re.fullmatch(r'\*\*[^*]{1,30}\*\*', md))) and 0 < len(md) <= 40 and '`' not in md and re.search(r'[A-Za-z]{3,}', md):
+        if not is_prose(md) and (tag in ('th', 'td', 'dt') or (tag == 'p' and re.fullmatch(r'\*\*[^*]{1,30}\*\*', md))) and 0 < len(md) <= 40 and '`' not in md and re.search(r'[A-Za-z]{2,}', md):
             shorts.append({'start': m.start(), 'end': close + len(tag) + 3, 'tag': tag, 'attrs': attrs, 'inner': inner, 'md': md, 'links': links})
         if is_prose(md):
             units.append({'start': m.start(), 'end': close + len(tag) + 3, 'tag': tag, 'attrs': attrs, 'inner': inner, 'md': md, 'links': links, 'key': key_of(md)})
