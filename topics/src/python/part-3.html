@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 3 · Async and Concurrency</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html" aria-current="page">3 Async</a><a href="part-4.html">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html">6 Performance</a><a href="part-7.html">7 Agents</a><a href="part-8.html">8 Reference</a><a href="part-9.html">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read">
+    <div class="eyebrow">Part 3 · Sections 20–24</div>
+    <h1>Async and concurrency</h1>
+    <p class="lede">An agent service is almost pure waiting: on Claude, on Milvus, on a search API. Python’s event loop looks like the one you know from JavaScript, but it differs in a few ways, and those differences cause its worst bugs. Getting this part right is the difference between serving 5 concurrent users and 500.</p>
+    <div class="legend">
+      <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+      <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+      <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+      <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+    </div>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><ol>
+      <li><a href="#s20"><span class="n">20</span>async / await — the mental model</a></li>
+      <li><a href="#s21"><span class="n">21</span>The concurrency toolkit</a></li>
+      <li><a href="#s22"><span class="n">22</span>Blocking the event loop — the #1 backend bug</a></li>
+      <li><a href="#s23"><span class="n">23</span>Threads, processes, and the GIL</a></li>
+      <li><a href="#s24"><span class="n">24</span>Async generators and SSE streaming</a></li>
+    </ol></nav>
+  </div>
+
+  <!-- ═════════════════════════════ 20 ═════════════════════════════ -->
+  <section id="s20">
+    <h2><span class="num">20</span>async / await — the mental model</h2>
+    <div class="read">
+      <p>Python’s async model is the same idea as JavaScript’s: one thread runs an event loop, coroutines take turns (cooperative multitasking), and I/O does not block. <code>asyncio.run(main())</code> starts the loop and runs <code>main()</code> to completion. In Node.js the loop is always running. In Python you start it yourself.</p>
+    </div>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>async def + asyncio.run</span></div>
+<pre><code class="py">import asyncio
+
+async def fetch_data(url: str) -&gt; str:
+    result = await some_io_call(url)  # pause; others run
+    return result
+
+async def main():
+    data = await fetch_data("http://example.com")
+    print(data)
+
+asyncio.run(main())   # start the loop, run main()</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">TypeScript</span><span>async function</span></div>
+<pre><code class="js">async function fetchData(url: string): Promise&lt;string&gt; {
+  return await someIoCall(url);
+}
+
+// no asyncio.run: the Node.js loop is already running
+const data = await fetchData("http://example.com");
+console.log(data);</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 384" style="min-width:880px" role="img"
+          aria-label="Timeline of one event loop thread serving three coroutines. Coroutine A runs until it awaits Claude, then hands the thread back. The loop runs B until B awaits Milvus, then C until C awaits a search API. With nothing ready, the loop idles. When Milvus replies, B resumes; when Claude replies, A resumes; then C resumes. The waits overlap, but only one coroutine runs at any moment.">
+          <text x="220" y="24" class="q-cs">time →</text>
+          <!-- coroutine A -->
+          <text x="22" y="62" class="q-t">coroutine A</text><text x="22" y="80" class="q-s">chat request #1</text>
+          <rect x="220" y="44" width="80" height="40" rx="10" class="c" stroke-width="1.3"/><text x="260" y="69" class="q-c" text-anchor="middle">run</text>
+          <rect x="304" y="50" width="292" height="28" rx="8" class="g" stroke-width="1.2" stroke-dasharray="5 4"/><text x="450" y="69" class="q-cs" text-anchor="middle">await claude (waiting on I/O)</text>
+          <rect x="600" y="44" width="80" height="40" rx="10" class="c" stroke-width="1.3"/><text x="640" y="69" class="q-c" text-anchor="middle">resume</text>
+          <!-- coroutine B -->
+          <text x="22" y="126" class="q-t">coroutine B</text><text x="22" y="144" class="q-s">chat request #2</text>
+          <rect x="300" y="108" width="80" height="40" rx="10" class="c" stroke-width="1.3"/><text x="340" y="133" class="q-c" text-anchor="middle">run</text>
+          <rect x="384" y="114" width="132" height="28" rx="8" class="g" stroke-width="1.2" stroke-dasharray="5 4"/><text x="450" y="133" class="q-cs" text-anchor="middle">await milvus</text>
+          <rect x="520" y="108" width="80" height="40" rx="10" class="c" stroke-width="1.3"/><text x="560" y="133" class="q-c" text-anchor="middle">resume</text>
+          <!-- coroutine C -->
+          <text x="22" y="190" class="q-t">coroutine C</text><text x="22" y="208" class="q-s">chat request #3</text>
+          <rect x="380" y="172" width="80" height="40" rx="10" class="c" stroke-width="1.3"/><text x="420" y="197" class="q-c" text-anchor="middle">run</text>
+          <rect x="464" y="178" width="212" height="28" rx="8" class="g" stroke-width="1.2" stroke-dasharray="5 4"/><text x="570" y="197" class="q-cs" text-anchor="middle">await search API</text>
+          <rect x="680" y="172" width="80" height="40" rx="10" class="c" stroke-width="1.3"/><text x="720" y="197" class="q-c" text-anchor="middle">resume</text>
+          <!-- markers -->
+          <circle cx="300" cy="234" r="9" class="qd-k"/><text x="300" y="238" class="q-n" text-anchor="middle">1</text>
+          <circle cx="490" cy="234" r="9" class="qd-k"/><text x="490" y="238" class="q-n" text-anchor="middle">2</text>
+          <circle cx="600" cy="234" r="9" class="qd-k"/><text x="600" y="238" class="q-n" text-anchor="middle">3</text>
+          <!-- loop track -->
+          <text x="22" y="270" class="q-t">event loop</text><text x="22" y="288" class="q-s">one thread</text>
+          <rect x="220" y="252" width="80" height="44" rx="10" class="k" stroke-width="1.3"/><text x="260" y="279" class="q-t" text-anchor="middle">A</text>
+          <rect x="300" y="252" width="80" height="44" rx="10" class="k" stroke-width="1.3"/><text x="340" y="279" class="q-t" text-anchor="middle">B</text>
+          <rect x="380" y="252" width="80" height="44" rx="10" class="k" stroke-width="1.3"/><text x="420" y="279" class="q-t" text-anchor="middle">C</text>
+          <rect x="460" y="252" width="60" height="44" rx="10" class="band"/><text x="490" y="279" class="q-s" text-anchor="middle">idle</text>
+          <rect x="520" y="252" width="80" height="44" rx="10" class="k" stroke-width="1.3"/><text x="560" y="279" class="q-t" text-anchor="middle">B</text>
+          <rect x="600" y="252" width="80" height="44" rx="10" class="k" stroke-width="1.3"/><text x="640" y="279" class="q-t" text-anchor="middle">A</text>
+          <rect x="680" y="252" width="80" height="44" rx="10" class="k" stroke-width="1.3"/><text x="720" y="279" class="q-t" text-anchor="middle">C</text>
+          <text x="776" y="270" class="q-s">only one box at a time</text><text x="776" y="288" class="q-s">on this track, ever</text>
+          <!-- band -->
+          <rect x="22" y="314" width="958" height="56" rx="10" class="band"/>
+          <text x="40" y="337" class="q-t">① A awaits, so it hands the thread back  ·  ② nothing is ready, the loop idles  ·  ③ Milvus replied, B resumes</text>
+          <text x="40" y="357" class="q-s">The waits overlap; the running parts never do. A coroutine that never reaches an await never lets anyone else run.</text>
+        </svg>
+      </div>
+      <figcaption><b>Every <code>await</code> is a hand-off point.</b> The loop is a single thread that runs whichever coroutine is ready. Concurrency comes from overlapping the grey waits, not from running Python in parallel.</figcaption>
+    </figure>
+
+    <h3 id="s20-1">20.1 The one big difference from JavaScript</h3>
+    <div class="read">
+      <p><strong>In JavaScript, calling an async function starts it.</strong> In Python, calling an <code>async def</code> function only creates a <em>coroutine object</em>. Nothing runs until you await it or schedule it as a task.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>call builds, await runs</span></div>
+<pre><code class="py">coro = fetch_data("http://x")  # nothing happened yet:
+                               # no network call
+result = await coro            # NOW it runs</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JavaScript</span><span>call starts it</span></div>
+<pre><code class="js">const p = fetchData("http://x"); // ALREADY running,
+                                 // request in flight
+const r = await p;  // just waits for the result</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 358" style="min-width:880px" role="img"
+          aria-label="Side by side. In JavaScript, calling fetchData returns a Promise that is already in flight, and await only waits for its string. In Python, calling fetch_data returns a paused coroutine object and makes no network call. If you await it, the body runs and you get a string. If you forget the await, the body never runs, the variable holds a coroutine object that is always truthy, and Python prints a RuntimeWarning that the coroutine was never awaited.">
+          <defs><marker id="p3f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="16" width="468" height="326" rx="14" class="band"/>
+          <text x="38" y="42" class="q-t">JavaScript</text><text x="122" y="42" class="q-s">calling starts the work</text>
+          <rect x="510" y="16" width="468" height="326" rx="14" class="band"/>
+          <text x="526" y="42" class="q-t">Python</text><text x="586" y="42" class="q-s">calling only builds a coroutine</text>
+          <!-- JS -->
+          <rect x="56" y="62" width="400" height="54" rx="12" class="u" stroke-width="1.3"/>
+          <text x="74" y="85" class="q-c">const p = fetchData(url)</text><text x="74" y="105" class="q-s">the function body starts running now</text>
+          <line x1="256" y1="116" x2="256" y2="152" class="q-ar" marker-end="url(#p3f2a)"/><text x="268" y="139" class="q-s">returns at once</text>
+          <rect x="56" y="156" width="400" height="56" rx="12" class="u" stroke-width="1.3"/>
+          <text x="74" y="180" class="q-t">Promise, already in flight</text><text x="74" y="200" class="q-s">the HTTP request is on the wire</text>
+          <line x1="256" y1="212" x2="256" y2="248" class="q-ar qs-ok" marker-end="url(#p3f2a)"/><text x="268" y="235" class="q-c">await p</text>
+          <rect x="56" y="252" width="400" height="56" rx="12" class="q-okb" stroke-width="1.3"/>
+          <text x="74" y="276" class="q-t qe-ok">string</text><text x="74" y="296" class="q-s">await only waits for a result that is coming anyway</text>
+          <!-- Python -->
+          <rect x="544" y="62" width="400" height="54" rx="12" class="c" stroke-width="1.3"/>
+          <text x="562" y="85" class="q-c">coro = fetch_data(url)</text><text x="562" y="105" class="q-s">nothing runs · no network call</text>
+          <line x1="744" y1="116" x2="744" y2="152" class="q-ar" marker-end="url(#p3f2a)"/><text x="756" y="139" class="q-s">returns a coroutine object</text>
+          <rect x="544" y="156" width="400" height="56" rx="12" class="g" stroke-width="1.3"/>
+          <text x="562" y="180" class="q-t">coroutine object, paused before line 1</text><text x="562" y="200" class="q-s">always truthy · not the string you wanted</text>
+          <line x1="639" y1="212" x2="639" y2="248" class="q-ar qs-ok" marker-end="url(#p3f2a)"/><text x="651" y="235" class="q-c">await coro</text>
+          <line x1="849" y1="212" x2="849" y2="248" class="q-as qs-w" marker-end="url(#p3f2a)"/><text x="861" y="235" class="q-s qe-w">no await</text>
+          <rect x="544" y="252" width="190" height="56" rx="12" class="q-okb" stroke-width="1.3"/>
+          <text x="562" y="276" class="q-t qe-ok">str</text><text x="562" y="296" class="q-s">the body ran</text>
+          <rect x="754" y="252" width="190" height="56" rx="12" class="w" stroke-width="1.3"/>
+          <text x="772" y="276" class="q-t qe-w">never runs</text><text x="772" y="296" class="q-cs">RuntimeWarning</text>
+        </svg>
+      </div>
+      <figcaption><b>A missing <code>await</code> is a silent no-op, not a race.</b> In JS the work happens anyway. In Python it never starts, and the coroutine object passes every <code>if result:</code> check.</figcaption>
+    </figure>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-bad">Bug</span><span>forgot await</span></div>
+<pre><code class="py">result = memory.recall(user_id, message)   # forgot await
+if result:                                  # coroutine objects are always truthy!
+    ...                                     # always runs, with garbage</code></pre></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Turn the warning into an error while developing, so a forgotten <code>await</code> crashes instead of hiding:</p>
+<pre><code class="sh">python -W error::RuntimeWarning -m uvicorn src.main:app</code></pre></div>
+
+    <h3 id="s20-2">20.2 Colored functions — <code>async</code> is contagious</h3>
+    <div class="read">
+      <p>You can only <code>await</code> inside an <code>async def</code>. So one async call at the bottom of a call chain forces every caller above it to be async too. This is the same rule as TypeScript. Decide early whether a layer is sync or async, because converting it later means editing every caller up the chain.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>async spreads upward</span></div>
+<pre><code class="py">async def embed(text): ...
+async def retrieve(query):     # must be async, because it awaits embed
+    v = await embed(query)
+async def run(request):        # must be async, because it awaits retrieve
+    docs = await retrieve(request.message)</code></pre></div>
+
+    <h3 id="s20-3">20.3 Where to await: FastAPI’s rule</h3>
+    <div class="read">
+      <p>FastAPI accepts both <code>def</code> and <code>async def</code> route handlers and runs them in very different places.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>two kinds of handler</span></div>
+<pre><code class="py">@router.post("/agent/chat")
+async def agent_chat(request: AgentRequest):
+    # async def → runs ON the event loop.
+    # Any blocking call in here freezes the entire server.
+    ...
+
+@router.post("/upload")
+def upload(file: UploadFile):
+    # plain def → FastAPI runs this in a THREAD POOL automatically.
+    # Blocking calls are safe here, but you cannot await anything.
+    ...</code></pre></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 290" style="min-width:880px" role="img"
+          aria-label="A FastAPI route goes one of two ways. An async def handler runs on the event loop thread shared by every request: awaiting httpx or the Claude SDK is fine because the loop serves others meanwhile, but a blocking call like requests.get or model.encode freezes the whole server. A plain def handler runs in a thread pool that FastAPI manages, where blocking calls such as a legacy SDK or file reads are safe, but nothing can be awaited.">
+          <defs><marker id="p3f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="110" width="196" height="70" rx="12" class="k" stroke-width="1.3"/>
+          <text x="40" y="138" class="q-t">FastAPI route</text><text x="40" y="160" class="q-c">@router.post(...)</text>
+          <path d="M218,128 C258,128 258,76 300,76" class="q-ar" marker-end="url(#p3f3a)"/><text x="254" y="76" class="q-c q-halo" text-anchor="end">async def</text>
+          <path d="M218,162 C258,162 258,226 300,226" class="q-ar" marker-end="url(#p3f3a)"/><text x="254" y="238" class="q-c q-halo" text-anchor="end">def</text>
+          <rect x="304" y="34" width="330" height="84" rx="12" class="k" stroke-width="2.2"/>
+          <text x="322" y="60" class="q-t">Runs ON the event loop</text><text x="322" y="82" class="q-s">one thread shared by every request</text><text x="322" y="102" class="q-s">can await · must never block</text>
+          <rect x="304" y="184" width="330" height="84" rx="12" class="x" stroke-width="1.3"/>
+          <text x="322" y="210" class="q-t">Runs in a thread pool</text><text x="322" y="232" class="q-s">FastAPI moves it off the loop for you</text><text x="322" y="252" class="q-s">blocking is safe · cannot await</text>
+          <!-- outcomes -->
+          <line x1="634" y1="56" x2="696" y2="56" class="q-ar qs-ok" marker-end="url(#p3f3a)"/><text x="665" y="48" class="q-s" text-anchor="middle">await</text>
+          <rect x="700" y="28" width="278" height="56" rx="12" class="q-okb" stroke-width="1.3"/>
+          <text x="716" y="51" class="q-c">await httpx / AsyncAnthropic</text><text x="716" y="71" class="q-s">loop serves other requests meanwhile</text>
+          <path d="M634,100 C664,100 666,134 696,134" class="q-as qs-w" marker-end="url(#p3f3a)"/><text x="672" y="146" class="q-s qe-w q-halo" text-anchor="end">blocking</text>
+          <rect x="700" y="106" width="278" height="56" rx="12" class="w" stroke-width="1.3"/>
+          <text x="716" y="129" class="q-c">requests.get / model.encode</text><text x="716" y="149" class="q-s">freezes the whole server (§22)</text>
+          <line x1="634" y1="226" x2="696" y2="226" class="q-ar qs-ok" marker-end="url(#p3f3a)"/><text x="665" y="218" class="q-s" text-anchor="middle">blocking</text>
+          <rect x="700" y="198" width="278" height="56" rx="12" class="q-okb" stroke-width="1.3"/>
+          <text x="716" y="221" class="q-c">legacy sync SDK, file read</text><text x="716" y="241" class="q-s">fine: it ties up one pool thread</text>
+        </svg>
+      </div>
+      <figcaption><b>The danger is the middle path.</b> An <code>async def</code> handler that calls a blocking function is the only combination that freezes every other request.</figcaption>
+    </figure>
+
+    <div class="note tip"><span class="tag">The rule</span><p>If your handler awaits anything, make it <code>async def</code> and be certain nothing inside it blocks. If it calls blocking library code you cannot make async, make it a plain <code>def</code> and let FastAPI move it to a thread. The dangerous middle ground, an <code>async def</code> handler calling a blocking function, is <a href="#s22">section 22</a>.</p></div>
+  </section>
+
+  <!-- ═════════════════════════════ 21 ═════════════════════════════ -->
+  <section id="s21">
+    <h2><span class="num">21</span>The concurrency toolkit — gather, TaskGroup, timeouts, semaphores</h2>
+    <div class="read">
+      <p><code>await</code> alone gives you <em>asynchrony</em>, not <em>concurrency</em>. Awaiting three things in a row is still sequential: 200 + 200 + 200 = 600 ms. To overlap them you need one of the tools below.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-bad">Sequential</span><span>still 600 ms</span></div>
+<pre><code class="py">a = await fetch(url1)      # 200ms
+b = await fetch(url2)      # 200ms
+c = await fetch(url3)      # 200ms
+# total: 600ms</code></pre></div>
+
+    <h3 id="s21-1">21.1 <code>asyncio.gather</code> — run coroutines concurrently</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>asyncio.gather</span></div>
+<pre><code class="py">a, b, c = await asyncio.gather(
+    fetch(url1),      # all three start now
+    fetch(url2),
+    fetch(url3),
+)  # total: ~200ms</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>Promise.all</span></div>
+<pre><code class="js">const [a, b, c] = await Promise.all([
+  fetch(url1),   // all three start now
+  fetch(url2),
+  fetch(url3),
+]); // total: ~200ms</code></pre></div>
+    </div>
+
+    <div class="read">
+      <p><strong>Where this belongs.</strong> A naive agent loop runs tool calls one after another. Claude often asks for several tools in one response, and they are independent, so running them concurrently is a direct latency win.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Before</span><span>each waits for the previous</span></div>
+<pre><code class="py">for tool_call in response.tool_calls:
+    result = await tool.ainvoke(tool_args)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">After</span><span>all tools at once</span></div>
+<pre><code class="py">async def _run_one(tool_call: dict) -&gt; tuple[dict, str]:
+    name, args = tool_call["name"], tool_call["args"]
+    tool = tool_map.get(name)
+    if tool is None:
+        return tool_call, f"Error: unknown tool '{name}'"
+    try:
+        return tool_call, str(await tool.ainvoke(args))
+    except Exception as e:
+        return tool_call, f"Error: {name} failed — {e}"
+
+tool_results = await asyncio.gather(
+    *(_run_one(tc) for tc in response.tool_calls)
+)</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 300" style="min-width:880px" role="img"
+          aria-label="Timeline comparison for three tool calls of 800 milliseconds each. Awaiting them one after another in a for loop takes 2.4 seconds. Starting all three with asyncio.gather overlaps the waits, so the total is about 800 milliseconds, the time of the slowest single call.">
+          <defs><marker id="p3t21a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- axis -->
+          <text x="200" y="26" class="q-cs" text-anchor="middle">0 s</text><text x="410" y="26" class="q-cs" text-anchor="middle">0.8 s</text><text x="620" y="26" class="q-cs" text-anchor="middle">1.6 s</text><text x="830" y="26" class="q-cs" text-anchor="middle">2.4 s</text>
+          <line x1="200" y1="34" x2="200" y2="282" class="q-life"/><line x1="410" y1="34" x2="410" y2="282" class="q-life"/>
+          <line x1="620" y1="34" x2="620" y2="282" class="q-life"/><line x1="830" y1="34" x2="830" y2="282" class="q-life"/>
+          <!-- sequential -->
+          <text x="22" y="66" class="q-t">for loop</text><text x="22" y="84" class="q-c">await, await, await</text>
+          <rect x="200" y="50" width="210" height="40" rx="10" class="x" stroke-width="1.3"/><text x="214" y="75" class="q-c">web_search</text>
+          <rect x="410" y="50" width="210" height="40" rx="10" class="x" stroke-width="1.3"/><text x="424" y="75" class="q-c">rag_retrieve</text>
+          <rect x="620" y="50" width="210" height="40" rx="10" class="x" stroke-width="1.3"/><text x="634" y="75" class="q-c">get_weather</text>
+          <rect x="846" y="52" width="132" height="36" rx="18" class="w" stroke-width="1.3"/><text x="912" y="75" class="q-t qe-w" text-anchor="middle">2.4 s</text>
+          <!-- gather -->
+          <text x="22" y="158" class="q-t">gather</text><text x="22" y="176" class="q-c">await gather(a, b, c)</text>
+          <rect x="200" y="122" width="210" height="34" rx="10" class="x" stroke-width="1.3"/><text x="214" y="144" class="q-c">web_search</text>
+          <rect x="200" y="164" width="196" height="34" rx="10" class="x" stroke-width="1.3"/><text x="214" y="186" class="q-c">rag_retrieve</text>
+          <rect x="200" y="206" width="184" height="34" rx="10" class="x" stroke-width="1.3"/><text x="214" y="228" class="q-c">get_weather</text>
+          <path d="M424 181 H 584" class="q-ar qs-ok" marker-end="url(#p3t21a)"/><text x="504" y="173" class="q-s" text-anchor="middle">all results</text>
+          <rect x="590" y="163" width="142" height="36" rx="18" class="q-okb" stroke-width="1.3"/><text x="661" y="186" class="q-t qe-ok" text-anchor="middle">≈ 0.8 s</text>
+          <text x="200" y="268" class="q-s">The waits overlap: the loop starts all three requests, then resumes each coroutine as its reply arrives.</text>
+        </svg>
+      </div>
+      <figcaption><b>Concurrency is overlapping waits.</b> Three 800 ms tools drop from 2.4 s to 800 ms: the total becomes the slowest single call, not the sum.</figcaption>
+    </figure>
+
+    <div class="note trap"><span class="tag">Trap · pairing</span><p>The Anthropic API requires <strong>every</strong> <code>tool_use</code> block to get a matching <code>tool_result</code>. Returning the <code>tool_call</code> next to its result, as <code>_run_one</code> does, keeps that pairing intact even when a tool fails.</p></div>
+
+    <div class="read">
+      <p><strong>Error handling.</strong> By default the first exception propagates to you, and the other tasks are <em>not</em> cancelled. They keep running as orphans. If you want every result, failures included, collect exceptions as values:</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>return_exceptions=True</span></div>
+<pre><code class="py">results = await asyncio.gather(*coros, return_exceptions=True)
+for r in results:
+    if isinstance(r, Exception):
+        log.warning("task failed: %s", r)</code></pre></div>
+    <div class="note js"><span class="tag">If you know JS</span><p><code>gather(...)</code> is <code>Promise.all</code>: it rejects on the first failure and the other promises keep going. <code>gather(..., return_exceptions=True)</code> is close to <code>Promise.allSettled</code>, except you get the exceptions inline instead of <code>{status, reason}</code> objects.</p></div>
+
+    <h3 id="s21-2">21.2 <code>asyncio.TaskGroup</code> — structured concurrency (3.11+)</h3>
+    <div class="read">
+      <p><code>TaskGroup</code> is the better-behaved successor to <code>gather</code>. If any task fails, all its siblings are cancelled, and the errors are raised together as an <code>ExceptionGroup</code>. Memory recall and RAG retrieval at the top of the agent’s <code>run()</code> are independent, so they are a perfect fit.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>TaskGroup</span></div>
+<pre><code class="py">async with asyncio.TaskGroup() as tg:
+    t1 = tg.create_task(recall_memory(user_id, msg))
+    t2 = tg.create_task(retrieve_docs(msg))
+# both done here; if either raised, the other was cancelled
+
+memories = t1.result()
+docs     = t2.result()</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>catch grouped errors with except*</span></div>
+<pre><code class="py">try:
+    async with asyncio.TaskGroup() as tg:
+        ...
+except* ValueError as eg:
+    for err in eg.exceptions:
+        log.error("validation failed: %s", err)</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 420" style="min-width:880px" role="img"
+          aria-label="Two timelines where task t2 raises ValueError partway through. With gather, the ValueError reaches the caller immediately while t1 and t3 keep running as orphans whose results are lost. With TaskGroup, t1 and t3 are cancelled as soon as t2 fails, and only after they have stopped does the caller receive an ExceptionGroup, which it handles with except star ValueError. Nothing is left running.">
+          <defs><marker id="p3f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- gather block -->
+          <text x="22" y="58" class="q-t">gather (default)</text><text x="22" y="76" class="q-c">gather(t1, t2, t3)</text>
+          <line x1="440" y1="30" x2="440" y2="150" class="q-life"/><text x="440" y="22" class="q-cs" text-anchor="middle">t2 fails here</text>
+          <rect x="220" y="36" width="220" height="30" rx="8" class="x" stroke-width="1.3"/><text x="232" y="56" class="q-c">t1 recall_memory</text>
+          <rect x="444" y="36" width="316" height="30" rx="8" class="g" stroke-width="1.2" stroke-dasharray="5 4"/><text x="456" y="56" class="q-s">orphaned · keeps running, result lost</text>
+          <rect x="220" y="74" width="220" height="30" rx="8" class="x" stroke-width="1.3"/><text x="232" y="94" class="q-c">t3 retrieve_docs</text>
+          <rect x="444" y="74" width="386" height="30" rx="8" class="g" stroke-width="1.2" stroke-dasharray="5 4"/><text x="456" y="94" class="q-s">orphaned · nobody awaits it any more</text>
+          <rect x="220" y="112" width="220" height="30" rx="8" class="w" stroke-width="1.3"/><text x="232" y="132" class="q-c qe-w">t2 raises ValueError</text>
+          <line x1="430" y1="142" x2="430" y2="178" class="q-as qs-w" marker-end="url(#p3f4a)"/><text x="418" y="166" class="q-s q-halo" text-anchor="end">propagates at once</text>
+          <rect x="300" y="182" width="300" height="36" rx="18" class="w" stroke-width="1.3"/><text x="450" y="205" class="q-t qe-w" text-anchor="middle">caller sees ValueError</text>
+          <text x="618" y="205" class="q-s">the siblings never hear about it</text>
+          <!-- TaskGroup block -->
+          <text x="22" y="288" class="q-t">TaskGroup</text><text x="22" y="306" class="q-c">async with TaskGroup()</text>
+          <line x1="440" y1="260" x2="440" y2="380" class="q-life"/><text x="440" y="252" class="q-cs" text-anchor="middle">t2 fails here</text>
+          <rect x="220" y="266" width="220" height="30" rx="8" class="x" stroke-width="1.3"/><text x="232" y="286" class="q-c">t1 recall_memory</text>
+          <rect x="444" y="266" width="96" height="30" rx="8" class="w" stroke-width="1.2"/><text x="492" y="286" class="q-cs qe-w" text-anchor="middle">cancelled</text>
+          <rect x="220" y="304" width="220" height="30" rx="8" class="x" stroke-width="1.3"/><text x="232" y="324" class="q-c">t3 retrieve_docs</text>
+          <rect x="444" y="304" width="96" height="30" rx="8" class="w" stroke-width="1.2"/><text x="492" y="324" class="q-cs qe-w" text-anchor="middle">cancelled</text>
+          <rect x="220" y="342" width="220" height="30" rx="8" class="w" stroke-width="1.3"/><text x="232" y="362" class="q-c qe-w">t2 raises ValueError</text>
+          <path d="M546,319 H 636" class="q-as qs-ok" marker-end="url(#p3f4a)"/><text x="591" y="309" class="q-cs q-halo" text-anchor="middle">raise group</text>
+          <rect x="640" y="292" width="338" height="56" rx="12" class="q-okb" stroke-width="1.3"/>
+          <text x="658" y="315" class="q-c qe-ok">except* ValueError</text><text x="658" y="335" class="q-s">raised after the siblings have stopped</text>
+          <text x="22" y="404" class="q-s">Nothing outlives the async with block: when it exits, every task is finished or cancelled.</text>
+        </svg>
+      </div>
+      <figcaption><b><code>gather</code> leaks orphans on failure; <code>TaskGroup</code> does not.</b> Prefer <code>TaskGroup</code> for new code. Keep <code>gather(..., return_exceptions=True)</code> for “run them all and tell me which failed”.</figcaption>
+    </figure>
+
+    <h3 id="s21-3">21.3 Timeouts</h3>
+    <div class="read">
+      <p><strong>Never make a network call without a timeout.</strong> Otherwise a hung upstream holds the connection forever. On a timeout, degrade gracefully (for example, answer without docs) rather than failing the request.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python 3.11+</span><span>asyncio.timeout</span></div>
+<pre><code class="py">try:
+    async with asyncio.timeout(10):
+        docs = await retriever.retrieve(query)
+except TimeoutError:
+    docs = []     # degrade gracefully</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Any version</span><span>asyncio.wait_for</span></div>
+<pre><code class="py">try:
+    docs = await asyncio.wait_for(
+        retriever.retrieve(query), timeout=10)
+except asyncio.TimeoutError:
+    docs = []</code></pre></div>
+    </div>
+    <div class="read"><p>Also set timeouts on the client itself:</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>client-level timeouts</span></div>
+<pre><code class="py">httpx.AsyncClient(
+    timeout=httpx.Timeout(30.0, connect=5.0))
+
+client = anthropic.AsyncAnthropic(
+    timeout=60.0, max_retries=2)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>the closest equivalent</span></div>
+<pre><code class="js">await fetch(url, { signal: AbortSignal.timeout(10_000) });
+
+new Anthropic({ timeout: 60_000, maxRetries: 2 });</code></pre></div>
+    </div>
+    <div class="note trap"><span class="tag">Trap · per-read, not wall-clock</span><p>HTTP-library timeouts are per read. <code>httpx.Timeout(120)</code> restarts every time a byte arrives, so a response that trickles in can block far longer than 120 s. When you need a hard deadline, wrap the whole call in <code>asyncio.timeout</code>.</p></div>
+    <div class="note trap"><span class="tag">Trap · retries multiply</span><p>The Anthropic SDK defaults to a 10-minute request timeout and 2 automatic retries. Worst-case wall-clock time is <code>timeout × (max_retries + 1)</code>: 10 min × 3 = 30 minutes. Set both deliberately; with <code>timeout=60.0, max_retries=2</code> the worst case is 3 minutes.</p></div>
+
+    <h3 id="s21-4">21.4 <code>asyncio.Semaphore</code> — bounding concurrency</h3>
+    <div class="read">
+      <p>Unbounded concurrency fails in its own way. 1,000 concurrent embedding calls will exhaust memory or trip a rate limit. A semaphore caps how many run at once.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>at most 8 in flight</span></div>
+<pre><code class="py">_embed_limit = asyncio.Semaphore(8)
+
+async def embed_guarded(text: str) -&gt; list[float]:
+    async with _embed_limit:                 # at most 8 in flight
+        return await embedder.embed(text)
+
+vectors = await asyncio.gather(*(embed_guarded(c) for c in chunks))</code></pre></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 300" style="min-width:880px" role="img"
+          aria-label="gather starts a coroutine for each of 1,000 chunks, but each must acquire the semaphore before calling the embedder. The semaphore has 8 slots, so 8 embed calls are in flight and the rest wait. When a call finishes, its slot is released and the next waiting chunk enters.">
+          <defs><marker id="p3f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- waiters -->
+          <rect x="22" y="30" width="210" height="214" rx="14" class="band"/>
+          <text x="38" y="56" class="q-t">1,000 coroutines</text><text x="38" y="74" class="q-s">gather started them all</text>
+          <rect x="38" y="88" width="178" height="32" rx="16" class="g" stroke-width="1.2"/><text x="127" y="109" class="q-c" text-anchor="middle">chunk 9 · waiting</text>
+          <rect x="38" y="128" width="178" height="32" rx="16" class="g" stroke-width="1.2"/><text x="127" y="149" class="q-c" text-anchor="middle">chunk 10 · waiting</text>
+          <text x="127" y="180" class="q-t" text-anchor="middle">⋮</text>
+          <rect x="38" y="196" width="178" height="32" rx="16" class="g" stroke-width="1.2"/><text x="127" y="217" class="q-c" text-anchor="middle">chunk 1000 · waiting</text>
+          <line x1="232" y1="137" x2="296" y2="137" class="q-ar" marker-end="url(#p3f5a)"/><text x="264" y="127" class="q-cs" text-anchor="middle">acquire</text>
+          <!-- semaphore -->
+          <rect x="300" y="30" width="384" height="214" rx="14" class="k" stroke-width="2.2"/>
+          <text x="318" y="56" class="q-t">Semaphore(8)</text><text x="318" y="74" class="q-s">8 slots · the 9th caller waits at async with</text>
+          <rect x="318" y="96" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="359" y="129" class="q-c" text-anchor="middle">embed 1</text>
+          <rect x="408" y="96" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="449" y="129" class="q-c" text-anchor="middle">embed 2</text>
+          <rect x="498" y="96" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="539" y="129" class="q-c" text-anchor="middle">embed 3</text>
+          <rect x="588" y="96" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="629" y="129" class="q-c" text-anchor="middle">embed 4</text>
+          <rect x="318" y="164" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="359" y="197" class="q-c" text-anchor="middle">embed 5</text>
+          <rect x="408" y="164" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="449" y="197" class="q-c" text-anchor="middle">embed 6</text>
+          <rect x="498" y="164" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="539" y="197" class="q-c" text-anchor="middle">embed 7</text>
+          <rect x="588" y="164" width="82" height="56" rx="10" class="x" stroke-width="1.2"/><text x="629" y="197" class="q-c" text-anchor="middle">embed 8</text>
+          <line x1="684" y1="137" x2="776" y2="137" class="q-ar qs-m" marker-end="url(#p3f5a)"/><text x="730" y="127" class="q-cs" text-anchor="middle">≤ 8 calls</text>
+          <!-- target -->
+          <rect x="780" y="94" width="198" height="86" rx="12" class="m" stroke-width="1.3"/>
+          <text x="796" y="120" class="q-t">Embedder / Claude API</text><text x="796" y="142" class="q-s">rate limit · memory</text><text x="796" y="160" class="q-s">stays inside its budget</text>
+          <!-- release -->
+          <path d="M879,180 C879,272 492,276 492,248" class="q-as qs-ok" marker-end="url(#p3f5a)"/>
+          <text x="690" y="290" class="q-s q-halo" text-anchor="middle">done → slot released, next chunk enters</text>
+        </svg>
+      </div>
+      <figcaption><b>A semaphore is a fixed number of slots.</b> <code>gather</code> still starts everything, but only 8 coroutines get past <code>async with</code> at a time. The same pattern keeps Anthropic calls under your rate limit instead of collecting 429s.</figcaption>
+    </figure>
+
+    <h3 id="s21-5">21.5 Fire-and-forget, done properly</h3>
+    <div class="read">
+      <p>The agent loop writes to long-term memory <em>after</em> streaming finishes, so the user never waits for Milvus. To move that write fully off the critical path, schedule it as a task, but <strong>keep a reference to it</strong>. The event loop holds tasks only weakly, so an unreferenced task can be garbage-collected mid-flight.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>spawn with a strong reference</span></div>
+<pre><code class="py">_background: set[asyncio.Task] = set()
+
+def spawn(coro) -&gt; None:
+    task = asyncio.create_task(coro)
+    _background.add(task)
+    task.add_done_callback(_background.discard)
+
+spawn(memory.store_if_new(user_id, fact, tags=["user_fact"]))</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">FastAPI</span><span>BackgroundTasks (usual choice)</span></div>
+<pre><code class="py">from fastapi import BackgroundTasks
+
+@router.post("/agent/chat")
+async def agent_chat(request: AgentRequest,
+                     background: BackgroundTasks):
+    ...
+    background.add_task(memory.store_if_new,
+                        request.user_id, fact)
+    return response   # task runs after the response is sent</code></pre></div>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p>In Node.js, <code>void saveMemory()</code> just works, because the promise is already running and the runtime keeps it alive. In Python, a bare <code>asyncio.create_task(...)</code> with no saved reference can disappear. Inside a route handler, <code>BackgroundTasks</code> is usually what you want.</p></div>
+
+    <h3 id="s21-6">21.6 Async iteration and comprehensions</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>async for</span></div>
+<pre><code class="py">async for token in run(request):  # async generator
+    ...
+
+# async list comprehension
+results = [x async for x in stream]
+coros = await asyncio.gather(*[fetch(u) for u in urls])</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>for await</span></div>
+<pre><code class="js">for await (const token of run(request)) {
+  // ...
+}
+
+const results = await Array.fromAsync(stream);
+await Promise.all(urls.map((u) =&gt; fetch(u)));</code></pre></div>
+    </div>
+
+    <h3 id="s21-7">21.7 Sync and async locks are not interchangeable</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>match the lock to the model</span></div>
+<pre><code class="py">import asyncio, threading
+
+async_lock  = asyncio.Lock()        # for coroutines: use `async with`
+thread_lock = threading.Lock()      # for threads: use `with`</code></pre></div>
+    <div class="note trap"><span class="tag">Trap</span><p>A <code>threading.Lock</code> inside a coroutine blocks the entire event loop while it waits. An <code>asyncio.Lock</code> shared across threads protects nothing. Match the lock to the concurrency model.</p></div>
+  </section>
+
+  <!-- ═════════════════════════════ 22 ═════════════════════════════ -->
+  <section id="s22">
+    <h2><span class="num">22</span>Blocking the event loop — the #1 backend bug</h2>
+    <div class="read">
+      <p>For someone new to backend Python, this is the single most important section in the tutorial.</p>
+    </div>
+
+    <h3 id="s22-1">22.1 What goes wrong</h3>
+    <div class="read">
+      <p>The event loop runs on one thread. A coroutine that does CPU work or a synchronous I/O call never reaches an <code>await</code>, so it never yields. Until it finishes, <strong>nothing else in the entire server runs</strong>: every other request, every other stream, every health check is frozen.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-bad">Broken</span><span>freezes the server ~200 ms per call</span></div>
+<pre><code class="py">@router.post("/embed")
+async def embed_endpoint(text: str):
+    vec = model.encode([text])        # synchronous, CPU-bound, blocking
+    return {"vector": vec[0].tolist()}</code></pre></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 470" style="min-width:880px" role="img"
+          aria-label="Before and after timelines for four embed requests of 200 milliseconds each. Before: model.encode runs directly on the event loop, so the four encodes run one after another for 800 milliseconds, and a health check waits behind all of them. After: each request hands model.encode to a worker thread with asyncio.to_thread. The four encodes run in parallel on worker threads because the C code releases the GIL, the event loop stays free and answers the health check at once, and all four finish in about 200 milliseconds.">
+          <defs><marker id="p3f6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- axis -->
+          <text x="220" y="52" class="q-cs" text-anchor="middle">0 ms</text><text x="390" y="52" class="q-cs" text-anchor="middle">200</text><text x="560" y="52" class="q-cs" text-anchor="middle">400</text><text x="730" y="52" class="q-cs" text-anchor="middle">600</text><text x="900" y="52" class="q-cs" text-anchor="middle">800</text>
+          <line x1="220" y1="60" x2="220" y2="444" class="q-life"/><line x1="390" y1="60" x2="390" y2="444" class="q-life"/><line x1="560" y1="60" x2="560" y2="444" class="q-life"/><line x1="730" y1="60" x2="730" y2="444" class="q-life"/><line x1="900" y1="60" x2="900" y2="444" class="q-life"/>
+          <!-- before -->
+          <text x="22" y="24" class="q-t qe-w">Before: async def calls model.encode() directly</text>
+          <text x="22" y="84" class="q-t">event loop</text><text x="22" y="100" class="q-s">one thread</text>
+          <rect x="220" y="66" width="170" height="40" rx="10" class="w" stroke-width="1.3"/><text x="305" y="91" class="q-c" text-anchor="middle">encode #1</text>
+          <rect x="390" y="66" width="170" height="40" rx="10" class="w" stroke-width="1.3"/><text x="475" y="91" class="q-c" text-anchor="middle">encode #2</text>
+          <rect x="560" y="66" width="170" height="40" rx="10" class="w" stroke-width="1.3"/><text x="645" y="91" class="q-c" text-anchor="middle">encode #3</text>
+          <rect x="730" y="66" width="170" height="40" rx="10" class="w" stroke-width="1.3"/><text x="815" y="91" class="q-c" text-anchor="middle">encode #4</text>
+          <text x="22" y="138" class="q-t">GET /health</text>
+          <rect x="226" y="118" width="674" height="32" rx="8" class="g" stroke-width="1.2" stroke-dasharray="5 4"/><text x="240" y="139" class="q-s">queued behind every encode · answered only after 800 ms</text>
+          <text x="220" y="178" class="q-s q-halo">20 concurrent requests × 200 ms → the 20th user waits 4 s. The work is not slow; it is serialised.</text>
+          <!-- after -->
+          <text x="22" y="218" class="q-t qe-ok">After: await asyncio.to_thread(model.encode, ...)</text>
+          <text x="22" y="254" class="q-t">event loop</text><text x="22" y="270" class="q-s">stays free</text>
+          <rect x="220" y="236" width="30" height="40" rx="8" class="k" stroke-width="1.3"/>
+          <rect x="256" y="236" width="100" height="40" rx="10" class="q-okb" stroke-width="1.3"/><text x="306" y="261" class="q-c qe-ok" text-anchor="middle">/health ✓</text>
+          <text x="372" y="261" class="q-s">free to serve other requests and streams</text>
+          <line x1="235" y1="276" x2="235" y2="302" class="q-ar qs-x" marker-end="url(#p3f6a)"/><text x="245" y="294" class="q-cs">offload × 4</text>
+          <text x="22" y="340" class="q-t">thread pool</text><text x="22" y="358" class="q-s">GIL released by C code</text>
+          <rect x="250" y="306" width="170" height="28" rx="8" class="x" stroke-width="1.2"/><text x="262" y="325" class="q-cs">encode #1 · worker</text>
+          <rect x="250" y="340" width="170" height="28" rx="8" class="x" stroke-width="1.2"/><text x="262" y="359" class="q-cs">encode #2 · worker</text>
+          <rect x="250" y="374" width="170" height="28" rx="8" class="x" stroke-width="1.2"/><text x="262" y="393" class="q-cs">encode #3 · worker</text>
+          <rect x="250" y="408" width="170" height="28" rx="8" class="x" stroke-width="1.2"/><text x="262" y="427" class="q-cs">encode #4 · worker</text>
+          <path d="M424,371 H 556" class="q-as qs-ok" marker-end="url(#p3f6a)"/><text x="490" y="363" class="q-cs q-halo" text-anchor="middle">results</text>
+          <rect x="560" y="352" width="220" height="38" rx="19" class="q-okb" stroke-width="1.3"/><text x="670" y="376" class="q-t qe-ok" text-anchor="middle">all four in ≈ 200 ms</text>
+          <text x="22" y="460" class="q-s q-halo">Brick = work that holds the only loop thread. Olive = the same work moved to worker threads.</text>
+        </svg>
+      </div>
+      <figcaption><b>Blocking is about where the work runs, not how slow it is.</b> The same 200 ms encode freezes everyone on the loop thread and freezes no one on a worker thread. Quick test: hit <code>/health</code> during a heavy request. If it hangs, you are blocking the loop.</figcaption>
+    </figure>
+
+    <div class="read"><p><strong>Common offenders</strong> and their replacements:</p></div>
+    <div class="tbl"><table><thead><tr><th>Blocking call</th><th>Async replacement</th></tr></thead><tbody>
+      <tr><td><code>time.sleep(1)</code></td><td><code>await asyncio.sleep(1)</code></td></tr>
+      <tr><td><code>requests.get(url)</code></td><td><code>await httpx.AsyncClient().get(url)</code></td></tr>
+      <tr><td><code>open(path).read()</code></td><td><code>aiofiles</code>, or <code>asyncio.to_thread</code></td></tr>
+      <tr><td><code>model.encode(text)</code> (CPU)</td><td><code>await asyncio.to_thread(model.encode, text)</code></td></tr>
+      <tr><td>A synchronous DB driver</td><td>the async driver, or <code>asyncio.to_thread</code></td></tr>
+      <tr><td><code>json.dumps(huge_object)</code></td><td><code>await asyncio.to_thread(json.dumps, obj)</code></td></tr>
+      <tr><td><code>subprocess.run(...)</code></td><td><code>asyncio.create_subprocess_exec(...)</code></td></tr>
+    </tbody></table></div>
+    <div class="note js"><span class="tag">If you know JS</span><p>This is the same as a <code>while</code> loop or <code>fs.readFileSync</code> in a Node.js request handler. The difference is that Python’s standard library and most older packages are synchronous by default (<code>requests</code>, <code>time.sleep</code>, <code>open</code>), so you hit it far more often.</p></div>
+
+    <h3 id="s22-2">22.2 The fix: <code>asyncio.to_thread</code></h3>
+    <div class="read">
+      <p>Move the blocking call off the event loop and onto a worker thread. <code>asyncio.to_thread</code> (3.9+) takes the function and its arguments directly.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-good">Fixed</span><span>to_thread</span></div>
+<pre><code class="py">import asyncio
+
+async def embed(self, text: str) -&gt; list[float]:
+    result = await asyncio.to_thread(_model.encode, [text], batch_size=1, max_length=512)
+    return result["dense_vecs"][0].tolist()</code></pre></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Before</span><span>legacy form</span></div>
+<pre><code class="py">loop = asyncio.get_event_loop()
+fn = partial(_model.encode, [text],
+             batch_size=1, max_length=512)
+result = await loop.run_in_executor(None, fn)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">After</span><span>strict simplification</span></div>
+<pre><code class="py">result = await asyncio.to_thread(
+    _model.encode, [text],
+    batch_size=1, max_length=512,
+)</code></pre></div>
+    </div>
+    <div class="note legacy"><span class="tag">Legacy</span><p>The older form works and does the same thing, but upgrade two things. (1) <code>asyncio.get_event_loop()</code> is legacy: inside a coroutine use <code>asyncio.get_running_loop()</code>, or skip it entirely with <code>to_thread</code>. (2) <code>functools.partial</code> was only needed because <code>run_in_executor</code> does not pass keyword arguments. <code>to_thread</code> accepts them directly, so the <code>partial</code> disappears.</p></div>
+
+    <h3 id="s22-3">22.3 Sizing the thread pool</h3>
+    <div class="read">
+      <p>The default executor has <code>min(32, cpu_count + 4)</code> threads. If every request offloads a 200 ms embedding call, that pool becomes your rate limit. For a CPU-heavy model that is correct: you do not want 200 threads fighting over 8 cores. Size it on purpose. A dedicated pool also stops embedding work from starving unrelated <code>to_thread</code> calls, such as file reads.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>a dedicated pool</span></div>
+<pre><code class="py">from concurrent.futures import ThreadPoolExecutor
+
+_embed_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="embed")
+
+async def embed(text: str) -&gt; list[float]:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(_embed_pool, _model.encode, [text])</code></pre></div>
+
+    <h3 id="s22-4">22.4 How to detect blocking</h3>
+    <div class="read">
+      <p>Turn on asyncio debug mode. It logs any callback that holds the loop for more than 100 ms.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>environment variable</span></div>
+<pre><code class="sh">PYTHONASYNCIODEBUG=1 uvicorn src.main:app --reload</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>or programmatically</span></div>
+<pre><code class="py">loop = asyncio.get_running_loop()
+loop.set_debug(True)
+loop.slow_callback_duration = 0.1   # seconds</code></pre></div>
+    </div>
+    <div class="note tip"><span class="tag">Quick manual check</span><p>Hit <code>/health</code> while a heavy request is running. If the health check hangs, you are blocking the loop.</p></div>
+  </section>
+
+  <!-- ═════════════════════════════ 23 ═════════════════════════════ -->
+  <section id="s23">
+    <h2><span class="num">23</span>Threads, processes, and the GIL</h2>
+
+    <h3 id="s23-1">23.1 The GIL in one paragraph</h3>
+    <div class="read">
+      <p>CPython has a Global Interpreter Lock: only one thread executes Python bytecode at a time. Threads therefore give you <strong>concurrency for I/O</strong> (a thread waiting on a socket releases the GIL) but <strong>no parallelism for pure-Python CPU work</strong>. Two threads crunching numbers in Python are no faster than one.</p>
+      <p>The important exception: C extensions can and do release the GIL. NumPy, PyTorch and FlagEmbedding release it during heavy numeric work, so <code>asyncio.to_thread(model.encode, ...)</code> really does run in parallel with the event loop. That is why offloading the embedding model to a thread works so well.</p>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p>Node.js has no shared-memory threads for your JS code at all; CPU work goes to <code>worker_threads</code> with message passing. Python threads share memory, but the GIL means only one of them runs Python code at any instant.</p></div>
+
+    <h3 id="s23-1a">23.1a Free-threaded Python — the GIL is on its way out</h3>
+    <div class="tbl"><table><thead><tr><th>Phase</th><th>Version</th><th>Status</th></tr></thead><tbody>
+      <tr><td>I — experimental</td><td>3.13</td><td>Free-threaded build shipped as an experiment (PEP 703)</td></tr>
+      <tr><td><strong>II — officially supported</strong></td><td><strong>3.14</strong></td><td><strong>PEP 779 accepted. Supported, still opt-in.</strong></td></tr>
+      <tr><td>III — default</td><td>~3.16–3.17 (est. 2027–28)</td><td>GIL off by default, re-enabled by a flag</td></tr>
+    </tbody></table></div>
+    <div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>two interpreters side by side</span></div>
+<pre><code class="sh">uv python install 3.14t          # the `t` suffix = free-threaded
+uv python install 3.14           # standard GIL build</code></pre></div>
+    <div class="read">
+      <p>Single-threaded overhead dropped from about 40% in the 3.13 experiment to <strong>5–10%</strong> in 3.14. That is what moved it from “curiosity” to “supported”.</p>
+      <p><strong>Should an agent service use it? Not yet, for two reasons.</strong></p>
+      <ol>
+        <li><strong>The workload doesn’t need it.</strong> An agent service is I/O-bound. <code>asyncio</code> already handles that, and removing the GIL does nothing for a coroutine waiting on a socket. Free-threading helps CPU-parallel work, which here means only the embedding model, and PyTorch already releases the GIL for that.</li>
+        <li><strong>Ecosystem support is still partial.</strong> PyTorch supports 3.14t experimentally, and C extensions are still being audited for thread safety. <code>torch</code> upstream dropped 3.13t in May 2026 in favour of 3.14t, which shows how fast this is still moving.</li>
+      </ol>
+      <p><strong>Where it will matter:</strong> once a CPU-bound stage (reranking, large-scale chunking, local model inference) becomes your bottleneck, free-threading turns <code>ThreadPoolExecutor</code> into real parallelism. Then you no longer need <code>ProcessPoolExecutor</code> and its pickling constraints. Worth re-evaluating at 3.15.</p>
+    </div>
+
+    <h3 id="s23-2">23.2 Choosing a concurrency model</h3>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 430" style="min-width:880px" role="img"
+          aria-label="Choosing a concurrency model by workload. Waiting on network, a database or an LLM is I/O-bound: use asyncio coroutines. A blocking library with no async API: use asyncio.to_thread or a thread pool. Pure-Python CPU work: use ProcessPoolExecutor, or move the work into C or NumPy. Scaling the whole web app: run uvicorn with several worker processes. Underneath it all, the GIL lets only one thread run Python bytecode at a time, but I/O waits and C extensions release it.">
+          <defs><marker id="p3f7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="146" width="210" height="76" rx="12" class="q-card"/>
+          <text x="40" y="176" class="q-h">What blocks</text><text x="40" y="196" class="q-h">the work?</text>
+          <path d="M232,160 C262,160 262,56 286,56" class="q-ar" marker-end="url(#p3f7a)"/>
+          <path d="M232,176 C262,176 262,140 286,140" class="q-ar" marker-end="url(#p3f7a)"/>
+          <path d="M232,192 C262,192 262,224 286,224" class="q-ar" marker-end="url(#p3f7a)"/>
+          <path d="M232,208 C262,208 262,308 286,308" class="q-ar" marker-end="url(#p3f7a)"/>
+          <!-- conditions -->
+          <rect x="290" y="26" width="290" height="60" rx="12" class="q-card"/><text x="306" y="51" class="q-t">Waiting on network, DB, LLM</text><text x="306" y="71" class="q-s">I/O-bound: an agent’s normal day</text>
+          <rect x="290" y="110" width="290" height="60" rx="12" class="q-card"/><text x="306" y="135" class="q-t">Blocking library, no async API</text><text x="306" y="155" class="q-s">sync SDK, file read, model.encode</text>
+          <rect x="290" y="194" width="290" height="60" rx="12" class="q-card"/><text x="306" y="219" class="q-t">Pure-Python CPU work</text><text x="306" y="239" class="q-s">parsing, math loops (seconds, not ms)</text>
+          <rect x="290" y="278" width="290" height="60" rx="12" class="q-card"/><text x="306" y="303" class="q-t">Scaling the whole web app</text><text x="306" y="323" class="q-s">more cores, more requests</text>
+          <!-- arrows -->
+          <line x1="580" y1="56" x2="676" y2="56" class="q-ar qs-k" marker-end="url(#p3f7a)"/><text x="628" y="47" class="q-s" text-anchor="middle">coroutines</text>
+          <line x1="580" y1="140" x2="676" y2="140" class="q-ar qs-x" marker-end="url(#p3f7a)"/><text x="628" y="131" class="q-s" text-anchor="middle">threads</text>
+          <line x1="580" y1="224" x2="676" y2="224" class="q-ar qs-x" marker-end="url(#p3f7a)"/><text x="628" y="215" class="q-s" text-anchor="middle">processes</text>
+          <line x1="580" y1="308" x2="676" y2="308" class="q-ar qs-k" marker-end="url(#p3f7a)"/><text x="628" y="299" class="q-s" text-anchor="middle">processes</text>
+          <!-- results -->
+          <rect x="680" y="26" width="298" height="60" rx="12" class="k" stroke-width="1.3"/><text x="696" y="51" class="q-c">asyncio</text><text x="696" y="71" class="q-s">await httpx / AsyncAnthropic</text>
+          <rect x="680" y="110" width="298" height="60" rx="12" class="x" stroke-width="1.3"/><text x="696" y="135" class="q-c">asyncio.to_thread</text><text x="696" y="155" class="q-s">thread pool · GIL free while waiting</text>
+          <rect x="680" y="194" width="298" height="60" rx="12" class="x" stroke-width="1.3"/><text x="696" y="219" class="q-c">ProcessPoolExecutor</text><text x="696" y="239" class="q-s">or move it to C / NumPy</text>
+          <rect x="680" y="278" width="298" height="60" rx="12" class="k" stroke-width="1.3"/><text x="696" y="303" class="q-c">uvicorn --workers N</text><text x="696" y="323" class="q-s">separate processes · state per worker</text>
+          <!-- GIL band -->
+          <rect x="22" y="358" width="958" height="56" rx="10" class="g" stroke-width="1.1"/>
+          <text x="40" y="381" class="q-t">The GIL: one thread runs Python bytecode at a time</text>
+          <text x="40" y="401" class="q-s">Threads overlap waits, not pure-Python CPU. NumPy and PyTorch release it, so to_thread(model.encode) really runs in parallel.</text>
+        </svg>
+      </div>
+      <figcaption><b>Pick by what the work waits on.</b> I/O waits → coroutines. A blocking call you cannot rewrite → a thread. Pure-Python CPU that takes seconds → a process. An agent service is almost entirely the first row.</figcaption>
+    </figure>
+
+    <div class="tbl"><table><thead><tr><th>Workload</th><th>Use</th></tr></thead><tbody>
+      <tr><td>Waiting on network / DB / LLM (I/O-bound)</td><td><code>asyncio</code>: coroutines</td></tr>
+      <tr><td>Blocking library you can’t make async</td><td><code>asyncio.to_thread</code> / thread pool</td></tr>
+      <tr><td>Pure-Python CPU work (parsing, math loops)</td><td><code>ProcessPoolExecutor</code>, or move to C/NumPy</td></tr>
+      <tr><td>Scaling the whole web app</td><td><code>uvicorn --workers N</code> (separate processes)</td></tr>
+    </tbody></table></div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>CPU work in a process pool</span></div>
+<pre><code class="py">from concurrent.futures import ProcessPoolExecutor
+
+_cpu_pool = ProcessPoolExecutor(max_workers=4)
+
+async def parse_big_pdf(path: str) -&gt; str:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(_cpu_pool, extract_text, path)</code></pre></div>
+    <div class="note trap"><span class="tag">Processes have real costs</span><p>Arguments and return values must be picklable, and each process pays full interpreter startup. Use processes for genuinely CPU-bound work measured in seconds, not milliseconds.</p></div>
+
+    <h3 id="s23-3">23.3 <code>--workers</code> and module-level state</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>four independent processes</span></div>
+<pre><code class="sh">uvicorn src.main:app --workers 4</code></pre></div>
+    <div class="read">
+      <p>This forks four independent processes. Plan for the consequences:</p>
+      <ul>
+        <li><strong>Module-level singletons are per process.</strong> <code>_model = BGEM3FlagModel(...)</code> loads the embedding model <strong>four times</strong>, roughly 4 GB of RAM with <code>use_fp16=True</code>. Size the container for it, or run fewer workers and rely on async concurrency.</li>
+        <li><strong>In-memory state is not shared.</strong> An in-process cache, rate-limit counter or job dict exists once per worker. Anything that must be global belongs in Redis or the database. An in-memory job-status dict (the classic “track this long-running ingest” pattern) breaks silently under multiple workers.</li>
+        <li><strong><code>--reload</code> and <code>--workers</code> do not combine.</strong> Development uses one, production the other.</li>
+      </ul>
+    </div>
+    <div class="note tip"><span class="tag">Do this</span><p>A reasonable production shape when you host a local model: <strong>2 workers × async concurrency</strong>. Each worker holds its own copy of the model, and the workload is I/O-dominated anyway.</p></div>
+    <div class="note js"><span class="tag">If you know JS</span><p><code>--workers N</code> is Node’s <code>cluster</code> module or PM2 cluster mode: separate processes, no shared memory, one port.</p></div>
+  </section>
+
+  <!-- ═════════════════════════════ 24 ═════════════════════════════ -->
+  <section id="s24">
+    <h2><span class="num">24</span>Async generators and SSE streaming</h2>
+    <div class="read">
+      <p>This is how tokens get from Claude to the browser, so it is worth following end to end.</p>
+    </div>
+
+    <h3 id="s24-1">24.1 The three layers</h3>
+    <div class="read">
+      <p>The Anthropic API streams into <code>agent_loop.run()</code>, an async generator yielding raw text. <code>routers/agent.py</code> wraps it in a second async generator that yields SSE frames. <code>StreamingResponse</code> sends those as an HTTP chunked response, and the browser (or NestJS) reads them with <code>EventSource</code> or a <code>fetch</code> reader.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 876" style="min-width:880px" role="img"
+          aria-label="Streaming one chat reply across five lanes: the browser, FastAPI's StreamingResponse, the token_stream SSE generator, the agent loop run generator, and the Claude API. The browser posts to /v1/agent/chat. StreamingResponse iterates token_stream, which iterates run, which calls planner.astream on Claude. Claude streams back chunks that are either a string or a list of blocks. run normalises them and yields text. token_stream wraps each token as a data frame ending in two newlines and yields it. StreamingResponse sends it as an HTTP chunk, and the browser splits its buffer on blank lines and keeps the incomplete tail. This repeats per token; nginx must be told not to buffer. In a finally block, token_stream always sends a done frame. If the tab closes, the generator gets CancelledError and runs its cleanup.">
+          <defs><marker id="p3f8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- lanes -->
+          <rect x="18" y="16" width="164" height="48" rx="12" class="u" stroke-width="1.4"/><text x="100" y="38" class="q-t" text-anchor="middle">Browser</text><text x="100" y="55" class="q-s" text-anchor="middle">fetch reader</text>
+          <rect x="218" y="16" width="164" height="48" rx="12" class="k" stroke-width="1.4"/><text x="300" y="38" class="q-t" text-anchor="middle">FastAPI</text><text x="300" y="55" class="q-s" text-anchor="middle">StreamingResponse</text>
+          <rect x="418" y="16" width="164" height="48" rx="12" class="c" stroke-width="1.4"/><text x="500" y="38" class="q-t" text-anchor="middle">token_stream()</text><text x="500" y="55" class="q-s" text-anchor="middle">yields SSE frames</text>
+          <rect x="618" y="16" width="164" height="48" rx="12" class="c" stroke-width="1.4"/><text x="700" y="38" class="q-t" text-anchor="middle">run()</text><text x="700" y="55" class="q-s" text-anchor="middle">agent loop · yields text</text>
+          <rect x="818" y="16" width="164" height="48" rx="12" class="m" stroke-width="1.4"/><text x="900" y="38" class="q-t" text-anchor="middle">Claude API</text><text x="900" y="55" class="q-s" text-anchor="middle">streaming</text>
+          <line x1="100" y1="64" x2="100" y2="792" class="q-life"/><line x1="300" y1="64" x2="300" y2="792" class="q-life"/><line x1="500" y1="64" x2="500" y2="792" class="q-life"/><line x1="700" y1="64" x2="700" y2="792" class="q-life"/><line x1="900" y1="64" x2="900" y2="792" class="q-life"/>
+          <!-- 1 -->
+          <circle cx="114" cy="96" r="9" class="qd-u"/><text x="114" y="100" class="q-n" text-anchor="middle">1</text>
+          <text x="130" y="100" class="q-c">POST /v1/agent/chat</text>
+          <line x1="100" y1="112" x2="296" y2="112" class="q-ar" marker-end="url(#p3f8a)"/>
+          <!-- 2 -->
+          <circle cx="314" cy="138" r="9" class="qd-k"/><text x="314" y="142" class="q-n" text-anchor="middle">2</text>
+          <text x="330" y="142" class="q-l">iterate the generator</text>
+          <line x1="300" y1="154" x2="496" y2="154" class="q-ar" marker-end="url(#p3f8a)"/>
+          <!-- 3 -->
+          <circle cx="514" cy="180" r="9" class="qd-c"/><text x="514" y="184" class="q-n" text-anchor="middle">3</text>
+          <text x="530" y="184" class="q-c q-halo">async for token in run()</text>
+          <line x1="500" y1="196" x2="696" y2="196" class="q-ar" marker-end="url(#p3f8a)"/>
+          <!-- 4 -->
+          <circle cx="714" cy="222" r="9" class="qd-c"/><text x="714" y="226" class="q-n" text-anchor="middle">4</text>
+          <text x="730" y="226" class="q-c q-halo">planner.astream(msgs)</text>
+          <line x1="700" y1="238" x2="896" y2="238" class="q-ar qs-m" marker-end="url(#p3f8a)"/>
+          <!-- reply chunk -->
+          <text x="874" y="264" class="q-l q-halo" text-anchor="end">chunk: str or list of blocks</text>
+          <line x1="896" y1="274" x2="704" y2="274" class="q-as qs-m" marker-end="url(#p3f8a)"/>
+          <!-- 5 local -->
+          <rect x="600" y="292" width="200" height="62" rx="10" class="c" stroke-width="1.2"/>
+          <circle cx="618" cy="310" r="9" class="qd-c"/><text x="618" y="314" class="q-n" text-anchor="middle">5</text>
+          <text x="634" y="314" class="q-t">yield text</text>
+          <text x="616" y="340" class="q-s">handle both content shapes</text>
+          <!-- 6 -->
+          <text x="674" y="380" class="q-l q-halo" text-anchor="end">token (str)</text>
+          <line x1="696" y1="390" x2="504" y2="390" class="q-as" marker-end="url(#p3f8a)"/>
+          <!-- 7 local -->
+          <rect x="400" y="408" width="200" height="62" rx="10" class="c" stroke-width="1.2"/>
+          <circle cx="418" cy="426" r="9" class="qd-c"/><text x="418" y="430" class="q-n" text-anchor="middle">7</text>
+          <text x="434" y="430" class="q-t">wrap as SSE frame</text>
+          <text x="416" y="456" class="q-cs">data: {...}\n\n</text>
+          <!-- 8 -->
+          <text x="474" y="496" class="q-l q-halo" text-anchor="end">yield frame</text>
+          <line x1="496" y1="506" x2="304" y2="506" class="q-as" marker-end="url(#p3f8a)"/>
+          <!-- 9 leftward numbered -->
+          <circle cx="282" cy="532" r="9" class="qd-u"/><text x="282" y="536" class="q-n" text-anchor="middle">9</text>
+          <text x="266" y="536" class="q-l q-halo" text-anchor="end">HTTP chunk</text>
+          <line x1="296" y1="548" x2="104" y2="548" class="q-as qs-u" marker-end="url(#p3f8a)"/>
+          <!-- band -->
+          <rect x="22" y="566" width="958" height="52" rx="10" class="w" stroke-width="1.1"/>
+          <text x="40" y="588" class="q-t">Steps 3–9 repeat for every token</text>
+          <text x="40" y="608" class="q-s">Send X-Accel-Buffering: no, or nginx buffers the whole response and the “stream” arrives all at once in production.</text>
+          <!-- 10 browser local -->
+          <rect x="22" y="634" width="300" height="62" rx="10" class="u" stroke-width="1.2"/>
+          <circle cx="40" cy="652" r="9" class="qd-u"/><text x="40" y="656" class="q-n" text-anchor="middle">10</text>
+          <text x="56" y="656" class="q-t">split the buffer on \n\n</text>
+          <text x="38" y="682" class="q-s">keep the tail · JSON.parse each frame</text>
+          <!-- 11 finally done -->
+          <circle cx="482" cy="722" r="9" class="qd-c"/><text x="482" y="726" class="q-n" text-anchor="middle">11</text>
+          <text x="466" y="726" class="q-l q-halo" text-anchor="end">finally: {"type": "done"}</text>
+          <line x1="496" y1="738" x2="104" y2="738" class="q-as qs-ok" marker-end="url(#p3f8a)"/>
+          <!-- 12 disconnect -->
+          <circle cx="114" cy="764" r="9" class="qd-w"/><text x="114" y="768" class="q-n" text-anchor="middle">12</text>
+          <text x="130" y="768" class="q-l q-halo">tab closed → CancelledError → cleanup()</text>
+          <line x1="100" y1="780" x2="496" y2="780" class="q-as qs-w" marker-end="url(#p3f8a)"/>
+          <!-- summary -->
+          <rect x="22" y="806" width="470" height="54" rx="10" class="q-okb" stroke-width="1.2"/>
+          <text x="40" y="828" class="q-t qe-ok">Three generators, chained with async for</text>
+          <text x="40" y="847" class="q-s">each layer pulls one item at a time; nothing holds the whole reply</text>
+          <rect x="510" y="806" width="470" height="54" rx="10" class="g" stroke-width="1.2"/>
+          <text x="528" y="828" class="q-t">A closed tab must stop the work</text>
+          <text x="528" y="847" class="q-s">otherwise Anthropic tokens keep burning for nobody</text>
+        </svg>
+      </div>
+      <figcaption><b>Streaming is a chain of async generators.</b> Solid arrows pull (<code>async for</code>); dashed arrows are values flowing back with <code>yield</code>. The <code>finally</code> “done” frame and the disconnect path are what keep both ends from hanging.</figcaption>
+    </figure>
+
+    <h3 id="s24-2">24.2 Layer 1 — the agent loop yields text</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>agent_loop.run()</span></div>
+<pre><code class="py">async def run(request: AgentRequest):
+    ...
+    async for chunk in planner.astream(messages):
+        content = chunk.content
+        if isinstance(content, str):
+            if content:
+                yield content
+        elif isinstance(content, list):
+            # ChatAnthropic returns content blocks when tools are bound
+            for block in content:
+                if isinstance(block, dict) and block.get("type") == "text":
+                    if text := block.get("text", ""):
+                        yield text</code></pre></div>
+    <div class="note trap"><span class="tag">Not defensive noise</span><p><code>chunk.content</code> really is either a <code>str</code> or a list of block dicts, depending on whether tools are bound. Handling only one shape is a real bug, and it shows up as an empty stream.</p></div>
+    <div class="note js"><span class="tag">If you know JS</span><p>An <code>async def</code> with <code>yield</code> is an async generator, exactly like <code>async function*</code>. Consumers use <code>async for</code> where you would write <code>for await</code>.</p></div>
+
+    <h3 id="s24-3">24.3 Layer 2 — wrap in SSE frames</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>routers/agent.py</span></div>
+<pre><code class="py">import json
+from fastapi.responses import StreamingResponse
+
+@router.post("/agent/chat")
+async def agent_chat(request: AgentRequest):
+
+    async def token_stream():
+        try:
+            async for token in run(request):
+                if token:
+                    payload = {"type": "token", "content": token}
+                    yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+        except Exception as exc:
+            log.exception("agent stream failed")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+        finally:
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+    return StreamingResponse(
+        token_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",     # tell nginx not to buffer the stream
+        },
+    )</code></pre></div>
+    <div class="read">
+      <p>Four details that matter:</p>
+      <ul>
+        <li><strong><code>ensure_ascii=False</code></strong> keeps non-ASCII characters (Chinese, emoji) intact instead of escaping them to <code>\uXXXX</code>.</li>
+        <li><strong>The <code>\n\n</code> terminator</strong> is required by the SSE spec. One newline is not enough.</li>
+        <li><strong><code>X-Accel-Buffering: no</code></strong>: without it, nginx buffers the whole response and your “streaming” endpoint delivers everything at once. This is the most common cause of “streaming works locally, not in prod”.</li>
+        <li><strong><code>finally</code></strong> guarantees the <code>done</code> sentinel is sent even if the generator raises, so the client never hangs waiting for it.</li>
+      </ul>
+    </div>
+
+    <h3 id="s24-4">24.4 Layer 3 — the client</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-js">TypeScript</span><span>fetch reader with a frame buffer</span></div>
+<pre><code class="js">const res = await fetch("/v1/agent/chat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(payload),
+});
+
+const reader = res.body!.getReader();
+const decoder = new TextDecoder();
+let buffer = "";
+
+while (true) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  buffer += decoder.decode(value, { stream: true });
+
+  const frames = buffer.split("\n\n");
+  buffer = frames.pop() ?? "";              // keep the incomplete tail
+
+  for (const frame of frames) {
+    if (!frame.startsWith("data: ")) continue;
+    const event = JSON.parse(frame.slice(6));
+    if (event.type === "token") appendToUI(event.content);
+    if (event.type === "done") return;
+    if (event.type === "error") showError(event.message);
+  }
+}</code></pre></div>
+    <div class="note trap"><span class="tag">Trap · split frames</span><p>A network chunk can cut an SSE frame in half. Splitting on <code>\n\n</code> and keeping the remainder is not optional.</p></div>
+
+    <h3 id="s24-5">24.5 Client disconnects</h3>
+    <div class="read">
+      <p>If the user closes the tab mid-stream, the generator is closed and an exception (<code>GeneratorExit</code>, or <code>CancelledError</code> when the task is cancelled) is raised at the current <code>yield</code>. Clean up in <code>finally</code>, and do not <code>yield</code> again after that point.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>clean up on disconnect</span></div>
+<pre><code class="py">async def token_stream():
+    try:
+        async for token in run(request):
+            yield sse(token)
+    except asyncio.CancelledError:
+        log.info("client disconnected mid-stream")
+        raise              # always re-raise CancelledError
+    finally:
+        await cleanup()</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">FastAPI</span><span>check explicitly</span></div>
+<pre><code class="py">from fastapi import Request
+
+async def token_stream(req: Request):
+    async for token in run(request):
+        if await req.is_disconnected():
+            break
+        yield sse(token)</code></pre></div>
+    </div>
+    <div class="note trap"><span class="tag">Trap · cost</span><p>Without this, an abandoned request keeps burning Anthropic tokens for a response nobody will read.</p></div>
+
+    <h3 id="s24-6">24.6 Non-streaming mode from the same generator</h3>
+    <div class="read">
+      <p>To support a <code>stream: false</code> option, consume the same generator and join the pieces. Use <code>"".join(chunks)</code> rather than <code>text += token</code> in a loop (see <a href="part-6.html#s30">section 30.6, string building</a>, in Part 6).</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>one generator, two modes</span></div>
+<pre><code class="py">chunks: list[str] = []
+async for token in run(request):
+    chunks.append(token)
+return {"type": "complete", "content": "".join(chunks)}</code></pre></div>
+
+    <div class="keys">
+      <div class="key"><b>Calling is not running</b>An <code>async def</code> call builds a coroutine; only <code>await</code> or a task runs it. A forgotten <code>await</code> is a silent, always-truthy bug.</div>
+      <div class="key"><b>await is not concurrency</b>Overlap independent calls with <code>TaskGroup</code> (or <code>gather</code>). Parallel tool calls cut 2.4 s to 0.8 s.</div>
+      <div class="key"><b>Bound everything</b>Every network call gets a wall-clock <code>asyncio.timeout</code>; every fan-out gets a <code>Semaphore</code>. Remember that retries multiply timeouts.</div>
+      <div class="key"><b>Never block the loop</b>Sync I/O or CPU work in an <code>async def</code> freezes the whole server. Use the async client or <code>asyncio.to_thread</code>.</div>
+      <div class="key"><b>Workers multiply state</b><code>--workers 4</code> means four model copies and four separate in-memory caches. Shared state goes to Redis or the DB.</div>
+      <div class="key"><b>Streaming is chained generators</b>End frames with <code>\n\n</code>, send <code>X-Accel-Buffering: no</code>, emit <code>done</code> in <code>finally</code>, and stop on disconnect.</div>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next part">
+    <a class="prev" href="part-2.html"><small>← Part 2</small>Typing and data modeling</a>
+    <a class="next" href="part-4.html"><small>Part 4 →</small>Errors, logging, testing</a>
+  </nav>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

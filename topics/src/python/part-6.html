@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 6 · Performance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>.toc .n { min-width: 3.4em; }</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html">3 Async</a><a href="part-4.html">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html" aria-current="page">6 Performance</a><a href="part-7.html">7 Agents</a><a href="part-8.html">8 Reference</a><a href="part-9.html">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read">
+    <div class="eyebrow">Part 6 · Section 30</div>
+    <h1>Performance</h1>
+    <p class="lede">An agent request spends almost all of its time waiting on the network: Claude, embeddings, the vector store, tools. So the wins are not clever Python. They are overlapping waits, reusing connections, caching what repeats, and never blocking the event loop.</p>
+    <div class="legend">
+      <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+      <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+      <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+      <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+    </div>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><ol>
+      <li><a href="#s30"><span class="n">30</span>Performance for agent backends</a></li>
+      <li><a href="#s30-1"><span class="n">30.1</span>Measure first</a></li>
+      <li><a href="#s30-2"><span class="n">30.2</span>Reuse clients and connections</a></li>
+      <li><a href="#s30-3"><span class="n">30.3</span>Overlap independent I/O</a></li>
+      <li><a href="#s30-4"><span class="n">30.4</span>Batch your embeddings</a></li>
+      <li><a href="#s30-5"><span class="n">30.5</span>Cache what repeats</a></li>
+      <li><a href="#s30-6"><span class="n">30.6</span>String building</a></li>
+      <li><a href="#s30-7"><span class="n">30.7</span>Data-structure choices</a></li>
+      <li><a href="#s30-8"><span class="n">30.8</span>Token accounting</a></li>
+      <li><a href="#s30-9"><span class="n">30.9</span>Streaming is a performance feature</a></li>
+      <li><a href="#s30-10"><span class="n">30.10</span>Choose the right model per task</a></li>
+      <li><a href="#s30-11"><span class="n">30.11</span>Deployment shape</a></li>
+      <li><a href="#s30-12"><span class="n">30.12</span>Performance checklist</a></li>
+    </ol></nav>
+  </div>
+
+  <section id="s30">
+    <h2><span class="num">30</span>Performance for agent backends</h2>
+    <div class="read">
+      <p>Measure before you optimise. In an agent service the latency budget is almost entirely network: one Claude call takes <strong>1–10 s</strong>, an embedding about <strong>200 ms</strong>, a Milvus search about <strong>50 ms</strong>. The Python between those calls takes milliseconds, so micro-optimising it is usually the wrong lever. The wins are in <em>overlap</em>, <em>caching</em> and <em>not blocking</em>.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 384" style="min-width:880px" role="img"
+          aria-label="Waterfall of one agent request on a time axis from 0 to 4 seconds. Embedding the query takes 200 milliseconds, the Milvus search 50 milliseconds and memory recall 150 milliseconds. The first Claude call then takes about 2 seconds, tool calls about half a second, and a second Claude call about 1 second. The two model calls are about 3 of the 3.9 seconds; the Python between the steps takes a few milliseconds.">
+          <!-- axis -->
+          <text x="240" y="28" class="q-cs" text-anchor="middle">0 s</text><text x="420" y="28" class="q-cs" text-anchor="middle">1 s</text>
+          <text x="600" y="28" class="q-cs" text-anchor="middle">2 s</text><text x="780" y="28" class="q-cs" text-anchor="middle">3 s</text><text x="960" y="28" class="q-cs" text-anchor="middle">4 s</text>
+          <line x1="240" y1="36" x2="240" y2="306" class="q-life"/><line x1="420" y1="36" x2="420" y2="306" class="q-life"/>
+          <line x1="600" y1="36" x2="600" y2="306" class="q-life"/><line x1="780" y1="36" x2="780" y2="306" class="q-life"/>
+          <line x1="960" y1="36" x2="960" y2="306" class="q-life"/>
+          <!-- rows -->
+          <text x="22" y="70" class="q-t">Embed query</text><text x="140" y="70" class="q-cs">BGE-M3</text>
+          <rect x="240" y="50" width="36" height="30" rx="6" class="x" stroke-width="1.3"/><text x="286" y="70" class="q-cs">200 ms</text>
+
+          <text x="22" y="114" class="q-t">Vector search</text><text x="140" y="114" class="q-cs">Milvus</text>
+          <rect x="276" y="94" width="10" height="30" rx="4" class="d" stroke-width="1.3"/><text x="296" y="114" class="q-cs">50 ms</text>
+
+          <text x="22" y="158" class="q-t">Memory recall</text>
+          <rect x="285" y="138" width="27" height="30" rx="5" class="d" stroke-width="1.3"/><text x="322" y="158" class="q-cs">150 ms</text>
+
+          <text x="22" y="202" class="q-t">Claude call 1</text>
+          <rect x="312" y="182" width="360" height="30" rx="8" class="m" stroke-width="1.3"/><text x="326" y="202" class="q-c">messages.create · ~2 s</text>
+
+          <text x="22" y="246" class="q-t">Tool calls</text>
+          <rect x="672" y="226" width="90" height="30" rx="8" class="x" stroke-width="1.3"/><text x="717" y="246" class="q-cs" text-anchor="middle">~0.5 s</text>
+
+          <text x="22" y="290" class="q-t">Claude call 2</text>
+          <rect x="762" y="270" width="180" height="30" rx="8" class="m" stroke-width="1.3"/><text x="776" y="290" class="q-c">final answer · ~1 s</text>
+
+          <!-- band -->
+          <rect x="22" y="320" width="958" height="52" rx="10" class="m" stroke-width="1.2"/>
+          <text x="40" y="342" class="q-t">The two model calls are ~3 s of ~3.9 s.</text>
+          <text x="40" y="361" class="q-s">Your Python between the boxes runs in a few milliseconds. Shaving it changes nothing a user can feel.</text>
+        </svg>
+      </div>
+      <figcaption><b>The time is in the waits, not in your code.</b> Optimise by shortening or overlapping the coloured boxes (fewer round trips, cached prefixes, parallel tools), not by rewriting loops.</figcaption>
+    </figure>
+
+    <h3 id="s30-1">30.1 Measure first</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>time one stage</span></div>
+<pre><code class="py">import time
+
+start = time.perf_counter()
+docs = await retriever.retrieve(query)
+log.info("retrieval took %.3fs", time.perf_counter() - start)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>same idea</span></div>
+<pre><code class="js">const start = performance.now();
+const docs = await retriever.retrieve(query);
+const secs = (performance.now() - start) / 1000;
+log.info(`retrieval took ${secs.toFixed(3)}s`);</code></pre></div>
+    </div>
+    <div class="read">
+      <p>Use <code>time.perf_counter()</code>, not <code>time.time()</code>: it is monotonic and immune to clock adjustments, just like <code>performance.now()</code> versus <code>Date.now()</code>.</p>
+      <p>For a whole-program profile use <code>cProfile</code>. For a live server, without restarting it, <code>py-spy</code> is the best tool in the ecosystem.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>profilers</span></div>
+<pre><code class="sh">python -m cProfile -s cumtime -m uvicorn src.main:app
+
+uv tool install py-spy
+py-spy top --pid &lt;uvicorn pid&gt;          # live view of where time goes
+py-spy dump --pid &lt;uvicorn pid&gt;         # stack trace of every thread — great for hangs
+py-spy record -o profile.svg --pid &lt;pid&gt; --duration 30    # flame graph</code></pre></div>
+    <div class="read">
+      <p>A useful habit is a decorator that times every stage of the agent loop (<code>@timed</code>, from <a href="part-1.html#s10">section 10.2</a>). Then one log line tells you whether a slow request was retrieval, embedding, or Claude.</p>
+    </div>
+<pre><code class="py">@timed        # from section 10.2
+async def retrieve(self, query: str) -&gt; list[Document]: ...</code></pre>
+
+    <h3 id="s30-2">30.2 Reuse clients and connections</h3>
+    <div class="read">
+      <p>Creating an HTTP client per request throws away connection pooling, DNS caching and TLS session reuse. That typically costs <strong>50–200 ms per call</strong>.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Bad</span><span>new pool every call</span></div>
+<pre><code class="py">async def search(query: str):
+    async with httpx.AsyncClient() as client:
+        return await client.get(url)
+    # new pool, new TLS handshake every time</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Good</span><span>one client per process</span></div>
+<pre><code class="py">@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.http = httpx.AsyncClient(
+        timeout=httpx.Timeout(30.0, connect=5.0),
+        limits=httpx.Limits(max_connections=100,
+                            max_keepalive_connections=20),
+    )
+    yield
+    await app.state.http.aclose()</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 312" style="min-width:880px" role="img"
+          aria-label="Two timelines of three HTTP calls. With a new client per call, each call first pays DNS, TCP and TLS setup of about 120 milliseconds and then the 100 millisecond request, so three calls take about 660 milliseconds. With one shared client, the setup is paid once and the next two requests reuse the pooled keep-alive connection, so three calls take about 420 milliseconds.">
+          <defs><marker id="p6f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- per call -->
+          <text x="22" y="62" class="q-t">Client per call</text><text x="22" y="80" class="q-cs">new AsyncClient() each</text>
+          <rect x="220" y="44" width="120" height="40" rx="8" class="w" stroke-width="1.3"/><text x="280" y="69" class="q-cs" text-anchor="middle">DNS+TCP+TLS</text>
+          <rect x="340" y="44" width="100" height="40" rx="8" class="x" stroke-width="1.3"/><text x="390" y="69" class="q-c" text-anchor="middle">GET</text>
+          <rect x="440" y="44" width="120" height="40" rx="8" class="w" stroke-width="1.3"/><text x="500" y="69" class="q-cs" text-anchor="middle">DNS+TCP+TLS</text>
+          <rect x="560" y="44" width="100" height="40" rx="8" class="x" stroke-width="1.3"/><text x="610" y="69" class="q-c" text-anchor="middle">GET</text>
+          <rect x="660" y="44" width="120" height="40" rx="8" class="w" stroke-width="1.3"/><text x="720" y="69" class="q-cs" text-anchor="middle">DNS+TCP+TLS</text>
+          <rect x="780" y="44" width="100" height="40" rx="8" class="x" stroke-width="1.3"/><text x="830" y="69" class="q-c" text-anchor="middle">GET</text>
+          <rect x="892" y="46" width="86" height="36" rx="18" class="w" stroke-width="1.3"/><text x="935" y="69" class="q-t qe-w" text-anchor="middle">660 ms</text>
+          <text x="220" y="106" class="q-s">Every call pays the handshake again: 50–200 ms thrown away each time.</text>
+
+          <!-- shared -->
+          <text x="22" y="160" class="q-t">Shared client</text><text x="22" y="178" class="q-cs">app.state.http</text>
+          <rect x="220" y="142" width="120" height="40" rx="8" class="w" stroke-width="1.3"/><text x="280" y="167" class="q-cs" text-anchor="middle">DNS+TCP+TLS</text>
+          <rect x="340" y="142" width="100" height="40" rx="8" class="x" stroke-width="1.3"/><text x="390" y="167" class="q-c" text-anchor="middle">GET</text>
+          <rect x="440" y="142" width="100" height="40" rx="8" class="x" stroke-width="1.3"/><text x="490" y="167" class="q-c" text-anchor="middle">GET</text>
+          <rect x="540" y="142" width="100" height="40" rx="8" class="x" stroke-width="1.3"/><text x="590" y="167" class="q-c" text-anchor="middle">GET</text>
+          <rect x="656" y="144" width="104" height="36" rx="18" class="q-okb" stroke-width="1.3"/><text x="708" y="167" class="q-t qe-ok" text-anchor="middle">≈ 420 ms</text>
+          <path d="M 390 188 C 390 214, 590 214, 590 192" class="q-as qs-ok" marker-end="url(#p6f2a)"/>
+          <text x="490" y="228" class="q-s" text-anchor="middle">same pooled connection, reused (keep-alive)</text>
+
+          <!-- band -->
+          <rect x="22" y="246" width="958" height="52" rx="10" class="k" stroke-width="1.2"/>
+          <text x="40" y="268" class="q-t">Same rule for the LLM client and the vector store</text>
+          <text x="40" y="287" class="q-s">Build each once (in lifespan, or a lazy module singleton) and reuse it for every request.</text>
+        </svg>
+      </div>
+      <figcaption><b>Pay the handshake once.</b> A shared client keeps warm connections in a pool, so later requests skip DNS, TCP and TLS entirely.</figcaption>
+    </figure>
+
+    <div class="read">
+      <p>The same applies to the LLM client and the vector store. A module-level LLM singleton is the common (correct) pattern, but vector-store clients are often constructed fresh inside every <code>recall</code> / <code>retrieve</code> call:</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Bad</span><span>connect inside recall()</span></div>
+<pre><code class="py">async def recall(self, ...):
+    try:
+        from pymilvus import MilvusClient
+        client = MilvusClient(uri=..., token=...)
+        # new connection per call</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Good</span><span>rag/vector_client.py</span></div>
+<pre><code class="py">_client: MilvusClient | None = None
+_lock = asyncio.Lock()
+
+async def get_client() -&gt; MilvusClient:
+    global _client
+    if _client is None:
+        # lock: no thundering herd on first use
+        async with _lock:
+            if _client is None:
+                from pymilvus import MilvusClient
+                _client = MilvusClient(
+                    uri=settings.milvus_uri,
+                    token=settings.milvus_token,
+                )
+    return _client</code></pre></div>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p>This is the Node habit of creating one <code>new PrismaClient()</code> or one <code>undici</code> Agent at module scope. The double <code>if _client is None</code> check around the lock stops twenty concurrent first requests from each opening a connection.</p></div>
+
+    <h3 id="s30-3">30.3 Overlap independent I/O</h3>
+    <div class="read">
+      <p>The mechanics are in <a href="part-3.html#s21">section 21</a>. Here is where they apply in an agent. <strong>Memory recall and RAG retrieval are independent</strong>, yet they often run one after the other at the top of <code>run()</code>.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>asyncio.TaskGroup</span></div>
+<pre><code class="py">async with asyncio.TaskGroup() as tg:
+    mem_task = tg.create_task(memory.recall(
+        request.user_id, request.message, top_k=5))
+    rag_task = tg.create_task(
+        retriever.retrieve(request.message))
+
+recalled = mem_task.result()
+docs     = rag_task.result()</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>Promise.all</span></div>
+<pre><code class="js">const [recalled, docs] = await Promise.all([
+  memory.recall(req.userId, req.message, { topK: 5 }),
+  retriever.retrieve(req.message),
+]);</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 300" style="min-width:880px" role="img"
+          aria-label="Timeline comparison. Running memory recall and then retrieval, each about 150 milliseconds, takes about 300 milliseconds. Starting both in one TaskGroup overlaps the waits, so the pair takes about 150 milliseconds. The same move on several tool calls from one Claude response saves seconds, because each tool can take seconds.">
+          <defs><marker id="p6f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="200" y="26" class="q-cs" text-anchor="middle">0 ms</text><text x="500" y="26" class="q-cs" text-anchor="middle">150 ms</text><text x="800" y="26" class="q-cs" text-anchor="middle">300 ms</text>
+          <line x1="200" y1="34" x2="200" y2="216" class="q-life"/><line x1="500" y1="34" x2="500" y2="216" class="q-life"/><line x1="800" y1="34" x2="800" y2="216" class="q-life"/>
+          <!-- sequential -->
+          <text x="22" y="66" class="q-t">Sequential</text><text x="22" y="84" class="q-cs">await a; await b</text>
+          <rect x="200" y="50" width="300" height="40" rx="10" class="d" stroke-width="1.3"/><text x="214" y="75" class="q-c">memory.recall()</text>
+          <rect x="500" y="50" width="300" height="40" rx="10" class="d" stroke-width="1.3"/><text x="514" y="75" class="q-c">retriever.retrieve()</text>
+          <rect x="836" y="52" width="142" height="36" rx="18" class="w" stroke-width="1.3"/><text x="907" y="75" class="q-t qe-w" text-anchor="middle">≈ 300 ms</text>
+          <!-- overlapped -->
+          <text x="22" y="148" class="q-t">TaskGroup</text><text x="22" y="166" class="q-cs">both start at once</text>
+          <rect x="200" y="122" width="300" height="34" rx="10" class="d" stroke-width="1.3"/><text x="214" y="144" class="q-c">memory.recall()</text>
+          <rect x="200" y="164" width="290" height="34" rx="10" class="d" stroke-width="1.3"/><text x="214" y="186" class="q-c">retriever.retrieve()</text>
+          <path d="M 512 160 H 600" class="q-ar qs-ok" marker-end="url(#p6f3a)"/>
+          <text x="556" y="150" class="q-cs" text-anchor="middle">join</text>
+          <rect x="612" y="142" width="142" height="36" rx="18" class="q-okb" stroke-width="1.3"/><text x="683" y="165" class="q-t qe-ok" text-anchor="middle">≈ 150 ms</text>
+          <!-- band -->
+          <rect x="22" y="232" width="958" height="52" rx="10" class="x" stroke-width="1.2"/>
+          <text x="40" y="254" class="q-t">Bigger win: several tool calls from one Claude response</text>
+          <text x="40" y="273" class="q-s">Tools can take seconds each. Three 1 s tools run with gather finish in ~1 s instead of ~3 s (section 21.1).</text>
+        </svg>
+      </div>
+      <figcaption><b>Two ~150 ms calls become one.</b> Anything that does not need the other's result should start at the same time.</figcaption>
+    </figure>
+
+    <h3 id="s30-4">30.4 Batch your embeddings</h3>
+    <div class="read">
+      <p>Embedding models are far more efficient per item on a batch than one at a time: the GPU or CPU does the same setup work either way.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Slow</span><span>one forward pass per chunk</span></div>
+<pre><code class="py">for chunk in chunks:
+    vec = await embedder.embed(chunk)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Fast</span><span>one pass per batch of 32</span></div>
+<pre><code class="py">from itertools import batched
+
+async def embed_many(
+    texts: list[str], batch_size: int = 32,
+) -&gt; list[list[float]]:
+    out: list[list[float]] = []
+    for batch in batched(texts, batch_size):
+        result = await asyncio.to_thread(
+            _model.encode, list(batch),
+            batch_size=batch_size, max_length=512,
+        )
+        out.extend(v.tolist() for v in result["dense_vecs"])
+    return out</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 330" style="min-width:880px" role="img"
+          aria-label="Two panels. One at a time: each chunk is sent alone to embed, so every chunk pays its own forward pass with its own setup; 300 chunks mean 300 passes. Batched: 32 chunks go into one encode call that runs one forward pass in a worker thread; 300 chunks mean 10 passes, typically 5 to 10 times faster ingest.">
+          <defs><marker id="p6f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- left panel -->
+          <rect x="22" y="16" width="470" height="300" rx="14" class="band"/>
+          <text x="44" y="44" class="q-t">One at a time</text><text x="160" y="44" class="q-c">embed(chunk)</text>
+          <g>
+            <rect x="44" y="64" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="99" y="86" class="q-c" text-anchor="middle">chunk 1</text>
+            <rect x="44" y="110" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="99" y="132" class="q-c" text-anchor="middle">chunk 2</text>
+            <rect x="44" y="156" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="99" y="178" class="q-c" text-anchor="middle">chunk 3</text>
+            <rect x="44" y="202" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="99" y="224" class="q-c" text-anchor="middle">chunk 4</text>
+            <path d="M 158 81 H 246" class="q-ar" marker-end="url(#p6f4a)"/><text x="202" y="74" class="q-cs" text-anchor="middle">embed()</text>
+            <path d="M 158 127 H 246" class="q-ar" marker-end="url(#p6f4a)"/><text x="202" y="120" class="q-cs" text-anchor="middle">embed()</text>
+            <path d="M 158 173 H 246" class="q-ar" marker-end="url(#p6f4a)"/><text x="202" y="166" class="q-cs" text-anchor="middle">embed()</text>
+            <path d="M 158 219 H 246" class="q-ar" marker-end="url(#p6f4a)"/><text x="202" y="212" class="q-cs" text-anchor="middle">embed()</text>
+            <rect x="250" y="64" width="220" height="34" rx="8" class="x" stroke-width="1.3"/><text x="264" y="86" class="q-l">setup + forward pass</text>
+            <rect x="250" y="110" width="220" height="34" rx="8" class="x" stroke-width="1.3"/><text x="264" y="132" class="q-l">setup + forward pass</text>
+            <rect x="250" y="156" width="220" height="34" rx="8" class="x" stroke-width="1.3"/><text x="264" y="178" class="q-l">setup + forward pass</text>
+            <rect x="250" y="202" width="220" height="34" rx="8" class="x" stroke-width="1.3"/><text x="264" y="224" class="q-l">setup + forward pass</text>
+          </g>
+          <rect x="44" y="254" width="426" height="44" rx="10" class="w" stroke-width="1.3"/>
+          <text x="60" y="281" class="q-t qe-w">300 chunks → 300 passes, 300 awaits</text>
+          <!-- right panel -->
+          <rect x="508" y="16" width="470" height="300" rx="14" class="band"/>
+          <text x="530" y="44" class="q-t">Batched</text><text x="606" y="44" class="q-c">batched(texts, 32)</text>
+          <rect x="530" y="64" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="585" y="86" class="q-c" text-anchor="middle">chunk 1</text>
+          <rect x="530" y="110" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="585" y="132" class="q-c" text-anchor="middle">chunk 2</text>
+          <rect x="530" y="156" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="585" y="178" class="q-c" text-anchor="middle">…</text>
+          <rect x="530" y="202" width="110" height="34" rx="8" class="d" stroke-width="1.3"/><text x="585" y="224" class="q-c" text-anchor="middle">chunk 32</text>
+          <path d="M 644 81 C 690 81, 690 150, 730 150" class="q-ar" marker-end="url(#p6f4a)"/>
+          <path d="M 644 127 C 680 127, 690 150, 730 150" class="q-ar"/>
+          <path d="M 644 173 C 680 173, 690 150, 730 150" class="q-ar"/>
+          <path d="M 644 219 C 690 219, 690 150, 730 150" class="q-ar"/>
+          <text x="716" y="74" class="q-cs">list(batch)</text>
+          <rect x="734" y="88" width="222" height="124" rx="12" class="x" stroke-width="2.2"/>
+          <text x="750" y="118" class="q-h">One forward pass</text>
+          <text x="750" y="144" class="q-c">_model.encode(batch)</text>
+          <text x="750" y="168" class="q-s">setup paid once per 32</text>
+          <text x="750" y="190" class="q-c">asyncio.to_thread</text>
+          <rect x="530" y="254" width="426" height="44" rx="10" class="q-okb" stroke-width="1.3"/>
+          <text x="546" y="281" class="q-t qe-ok">300 chunks → 10 passes · 5–10× faster ingest</text>
+        </svg>
+      </div>
+      <figcaption><b>Batch on ingest, single on query.</b> The 32 arrows merge into one encode call, which runs off the event loop in a thread.</figcaption>
+    </figure>
+    <div class="read">
+      <p><code>EmbeddingClient.embed()</code> takes one string and always passes <code>batch_size=1</code>. For ingesting a 200-page PDF (hundreds of chunks), a batch method typically gives a <strong>5–10× speedup</strong> on the ingest path. Keep the single-text method for query embedding, where there is only ever one text.</p>
+    </div>
+
+    <h3 id="s30-5">30.5 Cache what repeats</h3>
+<pre><code class="py">from functools import lru_cache, cached_property
+
+@lru_cache(maxsize=1024)
+def tokenize(text: str) -&gt; list[str]:      # pure, deterministic, hot
+    ...
+
+class Retriever:
+    @cached_property
+    def collection_schema(self):            # computed once per instance
+        return load_schema()</code></pre>
+    <div class="note trap"><span class="tag">Trap</span><p><strong><code>lru_cache</code> does not work on <code>async def</code>.</strong> It caches the coroutine object, which can be awaited only once. The second hit raises <code>RuntimeError: cannot reuse already awaited coroutine</code>. For async functions, cache the <em>result</em>.</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>cache the awaited result</span></div>
+<pre><code class="py">_embed_cache: dict[str, list[float]] = {}
+
+async def embed_cached(text: str) -&gt; list[float]:
+    key = hashlib.sha256(text.encode()).hexdigest()
+    if key not in _embed_cache:
+        _embed_cache[key] = await embedder.embed(text)
+    return _embed_cache[key]</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>why JS differs</span></div>
+<pre><code class="js">// In JS you can memoise the Promise itself:
+const cache = new Map&lt;string, Promise&lt;number[]&gt;&gt;();
+function embedCached(text: string) {
+  if (!cache.has(text)) {
+    cache.set(text, embedder.embed(text));
+  }
+  return cache.get(text)!; // awaitable many times
+}
+// A Python coroutine cannot. Cache the value instead.</code></pre></div>
+    </div>
+    <div class="read">
+      <p>Bound that dict (an unbounded one is a memory leak), and remember it is per-process under <code>--workers</code>. For anything shared between workers, use Redis.</p>
+      <p><strong>The highest-leverage cache in an agent service is Anthropic's prompt cache, not yours.</strong> A large, stable system prompt re-sent on every turn is the dominant input cost. Caching it cuts that portion to about <strong>10% of the price</strong>.</p>
+    </div>
+<pre><code class="py">response = client.messages.create(
+    model="claude-opus-5",
+    max_tokens=16000,
+    system=[{
+        "type": "text",
+        "text": STABLE_SYSTEM_PROMPT,
+        "cache_control": {"type": "ephemeral"},
+    }],
+    messages=messages,
+)
+print(response.usage.cache_read_input_tokens)     # verify it's actually hitting</code></pre>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 420" style="min-width:880px" role="img"
+          aria-label="Prompt caching is a prefix match. Before: the system prompt contains instructions plus recalled memories and retrieved documents, which change every turn, so the bytes differ early and nothing after them can be cached. After: tools and the stable system prompt come first, with the cache breakpoint after them; memories, documents and the new turn go into messages. Turn 1 writes the prefix to the cache. Turn 2 sends the identical prefix, which is read from the cache at about 10 percent of the input price, and only the changing tail is recomputed at full price.">
+          <defs><marker id="p6f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- before -->
+          <text x="22" y="54" class="q-t">Before</text><text x="22" y="72" class="q-s">volatile data in system</text>
+          <rect x="200" y="36" width="100" height="48" rx="8" class="x" stroke-width="1.3"/><text x="250" y="65" class="q-c" text-anchor="middle">tools</text>
+          <rect x="300" y="36" width="180" height="48" rx="8" class="c" stroke-width="1.3"/><text x="390" y="65" class="q-l" text-anchor="middle">instructions</text>
+          <rect x="480" y="36" width="220" height="48" rx="8" class="w" stroke-width="1.3"/><text x="590" y="57" class="q-l" text-anchor="middle">memories + docs</text><text x="590" y="75" class="q-cs" text-anchor="middle">inside system</text>
+          <rect x="700" y="36" width="260" height="48" rx="8" class="g" stroke-width="1.3"/><text x="830" y="65" class="q-c" text-anchor="middle">messages</text>
+          <text x="480" y="106" class="q-s qe-w">Changes every user and turn, so the prefix never matches: cache miss every turn.</text>
+
+          <!-- after: turn 1 -->
+          <text x="22" y="172" class="q-t">After · turn 1</text><text x="22" y="190" class="q-s">stable first</text>
+          <rect x="200" y="154" width="320" height="48" rx="8" class="c" stroke-width="1.3"/><text x="216" y="175" class="q-l">tools + stable system prompt</text><text x="216" y="193" class="q-s">written to the cache</text>
+          <rect x="520" y="154" width="440" height="48" rx="8" class="m" stroke-width="1.3"/><text x="536" y="175" class="q-l">messages: memories · docs · new turn</text><text x="536" y="193" class="q-s">full price, recomputed</text>
+          <line x1="520" y1="134" x2="520" y2="320" class="q-as qs-k"/>
+          <text x="528" y="142" class="q-c qe-k">cache_control breakpoint</text>
+
+          <!-- reuse arrow -->
+          <path d="M 300 206 V 258" class="q-as qs-ok" marker-end="url(#p6f5a)"/>
+          <text x="312" y="238" class="q-s q-halo">identical bytes → hit</text>
+
+          <!-- after: turn 2 -->
+          <text x="22" y="282" class="q-t">After · turn 2</text><text x="22" y="300" class="q-s">usage shows a cache read</text>
+          <rect x="200" y="264" width="320" height="48" rx="8" class="q-okb" stroke-width="1.3"/><text x="216" y="285" class="q-l qe-ok">same prefix, read from cache</text><text x="216" y="303" class="q-s">~10% of the input price</text>
+          <rect x="520" y="264" width="440" height="48" rx="8" class="m" stroke-width="1.3"/><text x="536" y="285" class="q-l">messages: memories · docs · new turn</text><text x="536" y="303" class="q-s">full price, recomputed</text>
+
+          <!-- band -->
+          <rect x="22" y="340" width="958" height="66" rx="10" class="w" stroke-width="1.2"/>
+          <text x="40" y="362" class="q-t">Silent cache invalidators in prompt-building code</text>
+          <text x="40" y="382" class="q-c">datetime.now() in system · request UUID near the front · json.dumps() without sort_keys=True</text>
+          <text x="40" y="399" class="q-c">iterating a set (random order) · a tool list that varies per user</text>
+        </svg>
+      </div>
+      <figcaption><b>Stable bytes first, volatile bytes last.</b> Any change before the breakpoint invalidates everything after it, so per-user content belongs in <code>messages</code>, after the cached prefix.</figcaption>
+    </figure>
+    <div class="read">
+      <p>Caching is a <strong>prefix match</strong>: any byte change anywhere before the breakpoint invalidates everything after it. So a <code>build_system_prompt()</code> that interpolates recalled memories and retrieved text <em>into</em> the system prompt makes the prefix different for every user and every turn, and nothing caches. Put stable instructions first with the breakpoint after them; put volatile per-user content later, in <code>messages</code>.</p>
+    </div>
+
+    <h3 id="s30-6">30.6 String building</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">O(n²)</span><span>each += copies everything</span></div>
+<pre><code class="py">text = ""
+for token in tokens:
+    text += token</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">O(n)</span><span>collect, then join once</span></div>
+<pre><code class="py">chunks: list[str] = []
+for token in tokens:
+    chunks.append(token)
+text = "".join(chunks)</code></pre></div>
+    </div>
+    <div class="read">
+      <p>Strings are immutable, so each <code>+=</code> allocates a new string and copies everything so far. It matters at scale: accumulating a 100 KB streamed response with <code>+=</code> does noticeably more work than one <code>join</code>. (The JS equivalent is <code>parts.push(t)</code> then <code>parts.join("")</code>.)</p>
+    </div>
+
+    <h3 id="s30-7">30.7 Data-structure choices</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">O(n²)</span><span>list membership</span></div>
+<pre><code class="py">seen = []
+for doc in docs:
+    if doc.id not in seen:   # scans the list
+        seen.append(doc.id)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">O(n)</span><span>set membership</span></div>
+<pre><code class="py">seen = set()
+for doc in docs:
+    if doc.id not in seen:   # one hash lookup
+        seen.add(doc.id)</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 340" style="min-width:880px" role="img"
+          aria-label="Two panels. Left: building a string with plus-equals copies the whole string each time, so after five tokens it has copied 1, 2, 3, 4 and 5 tokens, 15 copies in total, which grows with n squared; one join copies the five tokens once. Right: checking membership in a list compares the id with each element in turn, which is O of n per check; checking a set hashes the id and goes straight to one slot, which is O of 1.">
+          <defs><marker id="p6f6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- left: += vs join -->
+          <rect x="22" y="16" width="470" height="310" rx="14" class="band"/>
+          <text x="44" y="44" class="q-t">text += token</text><text x="160" y="44" class="q-s">copies the whole string each time</text>
+          <rect x="44" y="60" width="40" height="24" rx="5" class="w" stroke-width="1.2"/><text x="96" y="77" class="q-s">copy 1</text>
+          <rect x="44" y="92" width="80" height="24" rx="5" class="w" stroke-width="1.2"/><text x="136" y="109" class="q-s">copy 2</text>
+          <rect x="44" y="124" width="120" height="24" rx="5" class="w" stroke-width="1.2"/><text x="176" y="141" class="q-s">copy 3</text>
+          <rect x="44" y="156" width="160" height="24" rx="5" class="w" stroke-width="1.2"/><text x="216" y="173" class="q-s">copy 4</text>
+          <rect x="44" y="188" width="200" height="24" rx="5" class="w" stroke-width="1.2"/><text x="256" y="205" class="q-s">copy 5</text>
+          <text x="370" y="141" class="q-t qe-w">15 copies</text><text x="370" y="160" class="q-s">≈ n² / 2</text>
+          <text x="44" y="252" class="q-t">"".join(chunks)</text>
+          <rect x="44" y="264" width="200" height="24" rx="5" class="q-okb" stroke-width="1.2"/><text x="256" y="281" class="q-s">copy once</text>
+          <text x="370" y="281" class="q-t qe-ok">5 copies · n</text>
+
+          <!-- right: list vs set -->
+          <rect x="508" y="16" width="470" height="310" rx="14" class="band"/>
+          <text x="530" y="44" class="q-t">id in list</text><text x="620" y="44" class="q-s">compare each element · O(n)</text>
+          <rect x="530" y="96" width="60" height="36" rx="6" class="q-card"/><text x="560" y="119" class="q-cs" text-anchor="middle">a7</text>
+          <rect x="598" y="96" width="60" height="36" rx="6" class="q-card"/><text x="628" y="119" class="q-cs" text-anchor="middle">c2</text>
+          <rect x="666" y="96" width="60" height="36" rx="6" class="q-card"/><text x="696" y="119" class="q-cs" text-anchor="middle">f9</text>
+          <rect x="734" y="96" width="60" height="36" rx="6" class="q-card"/><text x="764" y="119" class="q-cs" text-anchor="middle">b4</text>
+          <rect x="802" y="96" width="60" height="36" rx="6" class="q-card"/><text x="832" y="119" class="q-cs" text-anchor="middle">e1</text>
+          <rect x="870" y="96" width="60" height="36" rx="6" class="w" stroke-width="1.3"/><text x="900" y="119" class="q-cs" text-anchor="middle">d3</text>
+          <path d="M 540 84 H 892" class="q-ar qs-w" marker-end="url(#p6f6a)"/>
+          <text x="716" y="74" class="q-s" text-anchor="middle">is it "d3"? no, no, no, no, no… yes</text>
+          <text x="530" y="156" class="q-s">Inside a loop over n docs, that is n × n compares.</text>
+
+          <text x="530" y="200" class="q-t">id in set</text><text x="608" y="200" class="q-s">hash, then jump to one slot · O(1)</text>
+          <rect x="530" y="232" width="80" height="36" rx="18" class="c" stroke-width="1.3"/><text x="570" y="255" class="q-c" text-anchor="middle">"d3"</text>
+          <path d="M 614 250 H 676" class="q-ar" marker-end="url(#p6f6a)"/><text x="645" y="242" class="q-cs" text-anchor="middle">hash</text>
+          <rect x="680" y="232" width="90" height="36" rx="8" class="k" stroke-width="1.3"/><text x="725" y="255" class="q-c" text-anchor="middle">slot 41</text>
+          <path d="M 774 250 H 836" class="q-ar qs-ok" marker-end="url(#p6f6a)"/><text x="805" y="242" class="q-cs" text-anchor="middle">jump</text>
+          <rect x="840" y="232" width="90" height="36" rx="8" class="q-okb" stroke-width="1.3"/><text x="885" y="255" class="q-c qe-ok" text-anchor="middle">found</text>
+          <text x="530" y="300" class="q-s">One lookup, however many ids are already stored.</text>
+        </svg>
+      </div>
+      <figcaption><b>Quadratic hides in innocent loops.</b> Repeated <code>+=</code> and <code>in list</code> both redo work proportional to everything seen so far; <code>join</code> and <code>set</code> do it once.</figcaption>
+    </figure>
+
+    <div class="read">
+      <p>Other quick wins:</p>
+      <ul>
+        <li>Use a <code>dict</code> for lookup by key instead of scanning a list. <code>tool_map</code> in <code>registry.py</code> is exactly this.</li>
+        <li>Use a generator expression instead of a list comprehension when the result is consumed once.</li>
+        <li>Use <code>collections.deque</code> for a queue; <code>list.pop(0)</code> is O(n) (like <code>array.shift()</code>).</li>
+        <li>Use <code>@dataclass(slots=True)</code> for objects created in bulk: no <code>__dict__</code>, less memory, faster attribute access. <code>Document</code> in the retriever is a good candidate when a search returns hundreds of results.</li>
+      </ul>
+    </div>
+
+    <h3 id="s30-8">30.8 Token accounting — estimation vs counting</h3>
+    <div class="read">
+      <p><code>TokenBudget._estimate</code> uses <code>len(content) // 4</code>. That is fine as a cheap guard, but it is <strong>wrong for non-English text</strong> (Chinese, Japanese and Korean tokenize far denser than 4 characters per token, so a CJK RAG pipeline can be off by 2–3×) and <strong>wrong for code and JSON</strong>, which also tokenize denser than prose.</p>
+    </div>
+<pre><code class="py"># Exact, one network call — use for pre-flight checks on large inputs
+count = client.messages.count_tokens(model=MODEL, messages=messages, system=system)
+print(count.input_tokens)
+
+# Free and exact after the fact — use for accounting
+response.usage_metadata["total_tokens"]     # what the agent loop already accumulates</code></pre>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 330" style="min-width:880px" role="img"
+          aria-label="Three ways to know token counts along one request. First, estimate with len divided by 4 on every loop turn: free but approximate, used for the trim decision. Second, if the input is large, call count_tokens before sending: exact, but one network call. Third, send with messages.create. Fourth, read response usage after the reply: exact and free, used for accounting. Caveats: the estimate is off by 2 to 3 times on CJK text and denser on code and JSON, so raise the safety margin; and do not use tiktoken, which is OpenAI's tokenizer and undercounts Claude by 15 to 20 percent on prose.">
+          <defs><marker id="p6f7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- cards -->
+          <rect x="22" y="40" width="206" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <circle cx="44" cy="64" r="11" class="qd-c"/><text x="44" y="68" class="q-n" text-anchor="middle">1</text>
+          <text x="64" y="69" class="q-h">Estimate</text>
+          <text x="38" y="96" class="q-c">len(content) // 4</text>
+          <text x="38" y="120" class="q-s">free, every loop turn</text>
+          <text x="38" y="140" class="q-s">approximate · trim guard</text>
+
+          <rect x="268" y="40" width="206" height="124" rx="12" class="m" stroke-width="1.3"/>
+          <circle cx="290" cy="64" r="11" class="qd-m"/><text x="290" y="68" class="q-n" text-anchor="middle">2</text>
+          <text x="310" y="69" class="q-h">Pre-flight count</text>
+          <text x="284" y="96" class="q-c">count_tokens()</text>
+          <text x="284" y="120" class="q-s">exact, one network call</text>
+          <text x="284" y="140" class="q-s">only for large inputs</text>
+
+          <rect x="514" y="40" width="206" height="124" rx="12" class="m" stroke-width="1.3"/>
+          <circle cx="536" cy="64" r="11" class="qd-m"/><text x="536" y="68" class="q-n" text-anchor="middle">3</text>
+          <text x="556" y="69" class="q-h">Send</text>
+          <text x="530" y="96" class="q-c">messages.create()</text>
+          <text x="530" y="120" class="q-s">the real spend</text>
+
+          <rect x="760" y="40" width="218" height="124" rx="12" class="d" stroke-width="1.3"/>
+          <circle cx="782" cy="64" r="11" class="qd-d"/><text x="782" y="68" class="q-n" text-anchor="middle">4</text>
+          <text x="802" y="69" class="q-h">Account</text>
+          <text x="776" y="96" class="q-c">response.usage</text>
+          <text x="776" y="120" class="q-s">exact and free</text>
+          <text x="776" y="140" class="q-s">after the fact</text>
+
+          <path d="M 232 102 H 264" class="q-ar" marker-end="url(#p6f7a)"/><text x="248" y="30" class="q-cs" text-anchor="middle">big input?</text>
+          <path d="M 478 102 H 510" class="q-ar" marker-end="url(#p6f7a)"/><text x="494" y="30" class="q-cs" text-anchor="middle">fits</text>
+          <path d="M 724 102 H 756" class="q-as" marker-end="url(#p6f7a)"/><text x="740" y="30" class="q-cs" text-anchor="middle">reply</text>
+          <line x1="248" y1="36" x2="248" y2="94" class="q-life"/><line x1="494" y1="36" x2="494" y2="94" class="q-life"/><line x1="740" y1="36" x2="740" y2="94" class="q-life"/>
+
+          <!-- caveats -->
+          <path d="M 125 168 V 214" class="q-as qs-w" marker-end="url(#p6f7a)"/><text x="137" y="196" class="q-s">caveat</text>
+          <rect x="22" y="218" width="470" height="96" rx="12" class="w" stroke-width="1.3"/>
+          <text x="40" y="246" class="q-h qe-w">len // 4 misleads</text>
+          <text x="40" y="272" class="q-s">CJK text: off by 2–3×. Code and JSON: denser than prose.</text>
+          <text x="40" y="292" class="q-s">Serving non-English content? Raise SAFETY_MARGIN.</text>
+          <rect x="508" y="218" width="470" height="96" rx="12" class="g" stroke-width="1.3"/>
+          <text x="526" y="246" class="q-h">Not tiktoken</text>
+          <text x="526" y="272" class="q-s">It is OpenAI's tokenizer. It undercounts Claude tokens</text>
+          <text x="526" y="292" class="q-s">by 15–20% on prose and considerably more on code.</text>
+        </svg>
+      </div>
+      <figcaption><b>Cheap estimate in the loop, exact count when it matters.</b> Keep <code>len // 4</code> for the trim decision, call <code>count_tokens</code> before sending something large and expensive, and account from <code>usage</code>.</figcaption>
+    </figure>
+    <div class="note trap"><span class="tag">Trap</span><p>Do <strong>not</strong> reach for <code>tiktoken</code> because it is the tokenizer you met in JS tutorials. It is OpenAI's, and it undercounts Claude tokens by 15–20% on prose and considerably more on code.</p></div>
+
+    <h3 id="s30-9">30.9 Streaming is a performance feature</h3>
+    <div class="read">
+      <p>Streaming does not reduce total latency, but it collapses <em>perceived</em> latency from "8 seconds of nothing" to "first word in 400 ms". It also protects you from HTTP timeouts on long generations: non-streaming requests with a large <code>max_tokens</code> can exceed connection limits, and some SDKs refuse them outright.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 250" style="min-width:880px" role="img"
+          aria-label="Timeline from 0 to 8 seconds. Without streaming, the user sees nothing for 8 seconds and then the whole answer at once. With streaming, the first word appears at about 400 milliseconds and words keep arriving until the same 8 second end. Total time is equal; perceived latency drops from 8 seconds to 0.4 seconds.">
+          <text x="200" y="26" class="q-cs" text-anchor="middle">0 s</text><text x="365" y="26" class="q-cs" text-anchor="middle">2 s</text>
+          <text x="530" y="26" class="q-cs" text-anchor="middle">4 s</text><text x="695" y="26" class="q-cs" text-anchor="middle">6 s</text><text x="860" y="26" class="q-cs" text-anchor="middle">8 s</text>
+          <line x1="200" y1="34" x2="200" y2="176" class="q-life"/><line x1="365" y1="34" x2="365" y2="176" class="q-life"/>
+          <line x1="530" y1="34" x2="530" y2="176" class="q-life"/><line x1="695" y1="34" x2="695" y2="176" class="q-life"/><line x1="860" y1="34" x2="860" y2="176" class="q-life"/>
+          <!-- no streaming -->
+          <text x="22" y="66" class="q-t">No streaming</text><text x="22" y="84" class="q-cs">one JSON body</text>
+          <rect x="200" y="50" width="660" height="40" rx="10" class="g" stroke-width="1.3" stroke-dasharray="5 4"/><text x="530" y="75" class="q-s" text-anchor="middle">nothing on screen</text>
+          <rect x="872" y="52" width="106" height="36" rx="18" class="w" stroke-width="1.3"/><text x="925" y="75" class="q-t qe-w" text-anchor="middle">all at 8 s</text>
+          <!-- streaming -->
+          <text x="22" y="146" class="q-t">Streaming</text><text x="22" y="164" class="q-cs">SSE token deltas</text>
+          <rect x="200" y="130" width="33" height="40" rx="8" class="g" stroke-width="1.3"/>
+          <g class="m" stroke-width="1.2">
+            <rect x="236" y="138" width="22" height="24" rx="4"/><rect x="262" y="138" width="34" height="24" rx="4"/><rect x="300" y="138" width="18" height="24" rx="4"/>
+            <rect x="322" y="138" width="40" height="24" rx="4"/><rect x="366" y="138" width="26" height="24" rx="4"/><rect x="396" y="138" width="30" height="24" rx="4"/>
+            <rect x="430" y="138" width="20" height="24" rx="4"/><rect x="454" y="138" width="38" height="24" rx="4"/><rect x="496" y="138" width="24" height="24" rx="4"/>
+            <rect x="524" y="138" width="32" height="24" rx="4"/><rect x="560" y="138" width="22" height="24" rx="4"/><rect x="586" y="138" width="36" height="24" rx="4"/>
+            <rect x="626" y="138" width="28" height="24" rx="4"/><rect x="658" y="138" width="20" height="24" rx="4"/><rect x="682" y="138" width="34" height="24" rx="4"/>
+            <rect x="720" y="138" width="26" height="24" rx="4"/><rect x="750" y="138" width="38" height="24" rx="4"/><rect x="792" y="138" width="22" height="24" rx="4"/>
+            <rect x="818" y="138" width="40" height="24" rx="4"/>
+          </g>
+          <rect x="872" y="132" width="106" height="36" rx="18" class="q-okb" stroke-width="1.3"/><text x="925" y="155" class="q-t qe-ok" text-anchor="middle">same 8 s</text>
+          <text x="236" y="198" class="q-s">↑ first word at ~400 ms</text>
+          <text x="22" y="234" class="q-s">Production check: send <tspan class="q-c">X-Accel-Buffering: no</tspan> so nginx does not buffer the stream back into one 8 s lump.</text>
+        </svg>
+      </div>
+      <figcaption><b>Same total time, very different feel.</b> Streaming moves the first visible output from the end of the request to its start.</figcaption>
+    </figure>
+    <div class="read">
+      <p>The one thing to double-check in production is the <code>X-Accel-Buffering: no</code> header (<a href="part-3.html#s24">section 24.3</a>).</p>
+    </div>
+
+    <h3 id="s30-10">30.10 Choose the right model per task</h3>
+    <div class="read">
+      <p>Not every LLM call needs your best model. <code>_extract_memory()</code> in the agent loop is a tiny, mechanical classification: one sentence in, one sentence out. Running it on the same model as the main reasoning loop overpays in both latency and tokens. Haiku fits that call much better, while the main loop stays on a frontier model.</p>
+      <p>The same logic applies to <code>effort</code>: lower effort means fewer, more consolidated tool calls and less preamble. Sweep it against your own evaluation set instead of defaulting to the highest setting.</p>
+    </div>
+
+    <h3 id="s30-11">30.11 Deployment shape</h3>
+<pre><code class="sh">uvicorn src.main:app --workers 2 --port 8000</code></pre>
+    <div class="read">
+      <ul>
+        <li><strong>Workers cost memory here.</strong> Each one loads its own copy of BGE-M3 (about 1 GB with fp16). Two workers in a 4 GB container is reasonable; eight is not.</li>
+        <li><strong>The workload is I/O-bound</strong>, so async concurrency inside one worker already serves many simultaneous requests. Add workers for CPU headroom and crash isolation, not for throughput on waiting.</li>
+        <li><strong>Warm the model at startup</strong>, not on the first request (<a href="part-1.html#s11">section 11.4</a>, FastAPI lifespan).</li>
+        <li><strong>Add a readiness probe</strong> separate from <code>/health</code>. Liveness means "the process is up"; readiness means "the model is loaded and Milvus is reachable". Sending traffic to a worker still loading a 2 GB model produces a wave of 10-second requests.</li>
+      </ul>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p>Think of <code>--workers</code> like Node's cluster mode or PM2 instances: separate processes, nothing shared in memory. In-process caches (like <code>_embed_cache</code> above) are per worker.</p></div>
+
+    <h3 id="s30-12">30.12 Performance checklist for an agent service</h3>
+    <div class="read">
+      <p>Ordered by value-to-effort. The first four are where almost every slow agent service loses its time.</p>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Opportunity</th><th>Impact</th><th>Effort</th></tr></thead>
+      <tbody>
+        <tr><td>Add per-stage timing logs</td><td>Makes everything else measurable — <strong>do this first</strong></td><td>Low</td></tr>
+        <tr><td>Run parallel tool calls with <code>asyncio.gather</code></td><td>High — seconds per turn</td><td>Low</td></tr>
+        <tr><td>Reuse one vector-store / HTTP client instead of per-call construction</td><td>High — 50–200 ms per call</td><td>Low</td></tr>
+        <tr><td>Prompt caching on a stable system prefix</td><td>High on cost — up to ~90% off the cached portion</td><td>Medium</td></tr>
+        <tr><td>Overlap independent I/O (memory recall + retrieval) with <code>TaskGroup</code></td><td>Medium — one round trip instead of two</td><td>Low</td></tr>
+        <tr><td>Batch embeddings during ingestion</td><td>High on the ingest path — 5–10×</td><td>Medium</td></tr>
+        <tr><td>Offload blocking calls with <code>asyncio.to_thread</code></td><td>High — unblocks every concurrent request</td><td>Low</td></tr>
+        <tr><td>Route mechanical sub-tasks to a smaller model</td><td>Medium on cost and latency</td><td>Low</td></tr>
+        <tr><td>Load models and clients in <code>lifespan</code>, not per request</td><td>Removes a cold-start cliff</td><td>Low</td></tr>
+        <tr><td>Stream responses</td><td>Perceived latency, not total</td><td>Low</td></tr>
+        <tr><td><code>@dataclass(slots=True)</code> on objects created in bulk</td><td>Low</td><td>Low</td></tr>
+      </tbody></table></div>
+
+    <div class="keys">
+      <div class="key"><b>Measure, then act</b>Per-stage timings with <code>perf_counter</code> and <code>py-spy</code> show the slow box before you touch code.</div>
+      <div class="key"><b>Overlap the waits</b><code>TaskGroup</code> / <code>gather</code> for recall + retrieval and for parallel tool calls.</div>
+      <div class="key"><b>Build clients once</b>One HTTP, LLM and vector-store client per process saves 50–200 ms a call.</div>
+      <div class="key"><b>Stable prefix, then cache</b>Keep volatile text out of the system prompt so Anthropic's prompt cache hits at ~10% of the price.</div>
+      <div class="key"><b>Batch and offload</b>Embed in batches of 32 on ingest, in <code>asyncio.to_thread</code>; never block the loop.</div>
+      <div class="key"><b>Count tokens honestly</b><code>len // 4</code> is a guard, not a count: use <code>count_tokens</code> and <code>usage</code>, never <code>tiktoken</code>.</div>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next part">
+    <a class="prev" href="part-5.html"><small>← Part 5</small>Security</a>
+    <a class="next" href="part-7.html"><small>Part 7 →</small>Building agents</a>
+  </nav>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

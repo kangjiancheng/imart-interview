@@ -1,0 +1,6 @@
+/* the interview page keeps its own rail; these lines only make room for the shared top bar */
+.rail{top:var(--kbh);height:calc(100vh - var(--kbh))}
+.topbar{display:none!important}
+.openrail{display:none!important}
+html{scroll-padding-top:calc(var(--kbh) + 20px)}
+@media (max-width:900px){.rail{top:var(--kbh);height:calc(100vh - var(--kbh))}html{scroll-padding-top:calc(var(--kbh) + 16px)}}

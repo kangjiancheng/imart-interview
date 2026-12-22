@@ -1,0 +1,1692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 1 · Core Language</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html" aria-current="page">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html">3 Async</a><a href="part-4.html">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html">6 Performance</a><a href="part-7.html">7 Agents</a><a href="part-8.html">8 Reference</a><a href="part-9.html">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read">
+    <div class="eyebrow">Part 1 · Sections 1–14</div>
+    <h1>Core language</h1>
+    <p class="lede">Everything you need to read and write everyday Python, explained against the JavaScript you already know: packages, slicing, the four collections, comprehensions, truthiness, classes, decorators, <code>with</code>, the mutability traps, and generators — the machinery under every agent backend.</p>
+    <div class="legend">
+      <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+      <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+      <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+      <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+    </div>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><ol>
+      <li><a href="#s01"><span class="n">01</span>Packages and <code>__init__.py</code></a></li>
+      <li><a href="#s02"><span class="n">02</span>Variables and types</a></li>
+      <li><a href="#s03"><span class="n">03</span>f-strings — template literals</a></li>
+      <li><a href="#s04"><span class="n">04</span>Functions, <code>*args</code>, <code>**kwargs</code></a></li>
+      <li><a href="#s05"><span class="n">05</span>Strings, slicing, indexing</a></li>
+      <li><a href="#s06"><span class="n">06</span>Collections — list, tuple, dict, set</a></li>
+      <li><a href="#s07"><span class="n">07</span>Comprehensions and generator expressions</a></li>
+      <li><a href="#s08"><span class="n">08</span>Control flow, truthiness, None</a></li>
+      <li><a href="#s09"><span class="n">09</span>Classes, <code>self</code>, dunder methods</a></li>
+      <li><a href="#s10"><span class="n">10</span>Decorators</a></li>
+      <li><a href="#s11"><span class="n">11</span>Context managers — <code>with</code></a></li>
+      <li><a href="#s12"><span class="n">12</span>Modules, imports, <code>__main__</code></a></li>
+      <li><a href="#s13"><span class="n">13</span>Mutability, copying, classic traps</a></li>
+      <li><a href="#s14"><span class="n">14</span>Iterators, generators, <code>yield</code></a></li>
+    </ol></nav>
+  </div>
+
+  <!-- ───────────────────────── 01 ───────────────────────── -->
+  <section id="s01">
+    <h2><span class="num">01</span>Project structure — packages and <code>__init__.py</code></h2>
+    <div class="read">
+      <p>Every folder in <code>src/</code> contains an <code>__init__.py</code>, usually empty. It marks the folder as a <em>package</em> — something you can import from. Without it, <code>from src.guardrails.checker import GuardrailChecker</code> fails with <code>ModuleNotFoundError: No module named 'src.guardrails'</code>.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 356" style="min-width:880px" role="img"
+          aria-label="A src folder tree on the left: src contains __init__.py, main.py, an agent folder with its own __init__.py and agent_loop.py, and a guardrails folder with __init__.py and checker.py. On the right, the import statement from src.guardrails import GuardrailChecker resolves in three steps. Step one, Python looks in src and finds __init__.py, so src is a package. Step two, it looks in guardrails, finds its __init__.py and runs it once. Step three, the name GuardrailChecker is found because that __init__.py re-exported it from checker.py.">
+          <defs><marker id="p1f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- tree band -->
+          <rect x="22" y="16" width="380" height="324" rx="14" class="band"/>
+          <text x="40" y="42" class="q-t">src/ on disk</text><text x="138" y="42" class="q-s">folders + files</text>
+          <rect x="40" y="82" width="344" height="24" rx="6" class="d" stroke-width="1.1"/>
+          <rect x="40" y="172" width="344" height="24" rx="6" class="d" stroke-width="1.1"/>
+          <rect x="40" y="262" width="344" height="24" rx="6" class="d" stroke-width="1.1"/>
+          <text x="52" y="69" class="q-c">src/</text>
+          <text x="52" y="99" class="q-c">├── __init__.py</text><text x="250" y="99" class="q-s">marks a package</text>
+          <text x="52" y="129" class="q-c">├── main.py</text>
+          <text x="52" y="159" class="q-c">├── agent/</text>
+          <text x="52" y="189" class="q-c">│   ├── __init__.py</text><text x="250" y="189" class="q-s">usually empty</text>
+          <text x="52" y="219" class="q-c">│   └── agent_loop.py</text>
+          <text x="52" y="249" class="q-c">└── guardrails/</text>
+          <text x="52" y="279" class="q-c">    ├── __init__.py</text><text x="232" y="279" class="q-s">re-exports a class</text>
+          <text x="52" y="309" class="q-c">    └── checker.py</text>
+          <!-- import pill -->
+          <rect x="472" y="16" width="506" height="40" rx="20" class="c" stroke-width="1.4"/>
+          <text x="725" y="41" class="q-c" text-anchor="middle">from src.guardrails import GuardrailChecker</text>
+          <!-- steps -->
+          <rect x="472" y="74" width="506" height="56" rx="12" class="q-card"/>
+          <circle cx="494" cy="96" r="9" class="qd-c"/><text x="494" y="100" class="q-n" text-anchor="middle">1</text>
+          <text x="512" y="100" class="q-t">src is a package</text><text x="490" y="120" class="q-s">the folder has an __init__.py, so it is importable</text>
+          <rect x="472" y="170" width="506" height="56" rx="12" class="q-card"/>
+          <circle cx="494" cy="192" r="9" class="qd-c"/><text x="494" y="196" class="q-n" text-anchor="middle">2</text>
+          <text x="512" y="196" class="q-t">guardrails is a package</text><text x="490" y="216" class="q-s">Python runs guardrails/__init__.py once, on first import</text>
+          <rect x="472" y="266" width="506" height="56" rx="12" class="q-okb" stroke-width="1.3"/>
+          <circle cx="494" cy="288" r="9" class="qd-ok"/><text x="494" y="292" class="q-n" text-anchor="middle">3</text>
+          <text x="512" y="292" class="q-t qe-ok">GuardrailChecker found</text><text x="490" y="312" class="q-s">that __init__.py did: from .checker import GuardrailChecker</text>
+          <line x1="740" y1="130" x2="740" y2="166" class="q-ar" marker-end="url(#p1f1a)"/><text x="752" y="153" class="q-s">next segment</text>
+          <line x1="740" y1="226" x2="740" y2="262" class="q-ar" marker-end="url(#p1f1a)"/><text x="752" y="249" class="q-s">look up the name</text>
+          <!-- links to the tree -->
+          <line x1="472" y1="94" x2="388" y2="94" class="q-as qs-d" marker-end="url(#p1f1a)"/><text x="430" y="86" class="q-s q-halo" text-anchor="middle">finds</text>
+          <path d="M472,206 C430,206 432,274 388,274" class="q-as qs-d" marker-end="url(#p1f1a)"/><text x="440" y="250" class="q-s q-halo" text-anchor="middle">runs</text>
+        </svg>
+      </div>
+      <figcaption><b>Each dot in the import path needs a package.</b> Python walks <code>src</code> → <code>guardrails</code>, running each <code>__init__.py</code> on the way; a re-export there is what lets the shorter import work.</figcaption>
+    </figure>
+
+    <div class="note legacy"><span class="tag">Legacy / edge case</span><p>Python 3.3+ technically supports <em>namespace packages</em> without <code>__init__.py</code>, but pytest collection, mypy, and IDE navigation are more reliable with it. Keep adding them.</p></div>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>guardrails/__init__.py</span></div>
+<pre><code class="py">from .checker import GuardrailChecker    # re-export
+
+# callers can now write the shorter form:
+from src.guardrails import GuardrailChecker
+# instead of:
+from src.guardrails.checker import GuardrailChecker</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>index.ts barrel</span></div>
+<pre><code class="js">// guardrails/index.ts
+export { GuardrailChecker } from "./checker";
+
+// callers:
+import { GuardrailChecker } from "./guardrails";</code></pre></div>
+    </div>
+    <div class="read"><p>Keeping <code>__init__.py</code> empty is fine — full import paths are clearer until a package grows large.</p></div>
+
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JavaScript / TypeScript</th></tr></thead><tbody>
+      <tr><td><code>__init__.py</code> (empty)</td><td>no equivalent — any folder is importable</td></tr>
+      <tr><td><code>__init__.py</code> with re-exports</td><td><code>index.ts</code> with re-exports</td></tr>
+      <tr><td><code>src.agent.agent_loop</code></td><td><code>./src/agent/agentLoop.ts</code></td></tr>
+    </tbody></table></div>
+  </section>
+
+  <!-- ───────────────────────── 02 ───────────────────────── -->
+  <section id="s02">
+    <h2><span class="num">02</span>Variables and types</h2>
+    <div class="read"><p>Python is dynamically typed. Type hints are optional but strongly recommended — think TypeScript types, except <strong>nothing checks them at runtime</strong> unless you use a validator like Pydantic.</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>just assign</span></div>
+<pre><code class="py">name = "Claude"
+count = 42
+score = 0.72
+is_active = True              # capital T
+nothing = None                # like null / undefined
+
+# with hints (for readers, IDEs, mypy)
+name: str = "Claude"
+nothing: str | None = None    # 3.10+</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>const / let</span></div>
+<pre><code class="js">const name = "Claude";
+let count = 42;
+const score = 0.72;
+const isActive = true;
+const nothing = null;          // or undefined
+
+const name2: string = "Claude";
+const nothing2: string | null = null;</code></pre></div>
+    </div>
+    <div class="read"><p><strong>There is no <code>const</code>.</strong> ALL_CAPS signals "do not reassign" — a promise, not enforcement:</p></div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>agent/loop.py</span></div>
+<pre><code class="py">MAX_ITERATIONS = 10       # convention: treat as constant
+MAX_ITERATIONS = 20       # Python allows this. Don't do it.</code></pre></div>
+    <div class="note tip"><span class="tag">Do this</span><p>For real immutability use a tuple, a frozen dataclass, or <code>typing.Final</code> (mypy checks it; the runtime ignores it).</p></div>
+
+    <div class="tbl"><table><thead><tr><th>Python</th><th>TypeScript</th><th>Note</th></tr></thead><tbody>
+      <tr><td><code>str</code></td><td><code>string</code></td><td></td></tr>
+      <tr><td><code>int</code></td><td><code>number</code> (whole)</td><td>arbitrary precision — no overflow</td></tr>
+      <tr><td><code>float</code></td><td><code>number</code> (decimal)</td><td>IEEE 754, same as JS</td></tr>
+      <tr><td><code>bool</code></td><td><code>boolean</code></td><td><code>True</code> / <code>False</code>, capitalised</td></tr>
+      <tr><td><code>None</code></td><td><code>null</code> / <code>undefined</code></td><td>one value, not two</td></tr>
+      <tr><td><code>str | None</code></td><td><code>string | null</code></td><td></td></tr>
+      <tr><td><code>list[str]</code></td><td><code>string[]</code></td><td></td></tr>
+      <tr><td><code>dict[str, int]</code></td><td><code>{ [key: string]: number }</code></td><td></td></tr>
+      <tr><td><code>tuple[int, str]</code></td><td><code>[number, string]</code></td><td>fixed length, immutable</td></tr>
+      <tr><td><code>set[str]</code></td><td><code>Set&lt;string&gt;</code></td><td></td></tr>
+      <tr><td><code>bytes</code></td><td><code>Uint8Array</code> / <code>Buffer</code></td><td>raw binary — file uploads</td></tr>
+    </tbody></table></div>
+
+    <h3 id="s02-1">Two numeric gotchas</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>/ vs //</span></div>
+<pre><code class="py">10 / 3        # 3.3333333333333335  — always float
+10 // 3       # 3                   — floor division
+10 % 3        # 1
+2 ** 10       # 1024                — exponent (same in JS)
+
+len(m.content) // 4     # token_budget.py: "≈1 token per 4 chars", integer result</code></pre></div>
+  </section>
+
+  <!-- ───────────────────────── 03 ───────────────────────── -->
+  <section id="s03">
+    <h2><span class="num">03</span>f-strings — template literals</h2>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>f"…{x}…"</span></div>
+<pre><code class="py">message = f"Hello from {name}, running {model}"
+
+prompt = f"""
+You are {name}.
+Model: {model}
+"""
+
+tip = f"Tip: {price * 0.15:.2f}"   # "Tip: 7.17"
+pct = f"{0.7234:.1%}"              # "72.3%"
+pad = f"{count:&gt;6}"                # right-align in 6
+big = f"{1234567:,}"               # "1,234,567"
+
+print(f"{score=}")                 # score=0.72  (3.8+)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>`…${x}…`</span></div>
+<pre><code class="js">const message = `Hello from ${name}, running ${model}`;
+
+const prompt = `
+You are ${name}.
+Model: ${model}
+`;
+
+const tip = `Tip: ${(price * 0.15).toFixed(2)}`;
+
+
+
+console.log("score =", score);</code></pre></div>
+    </div>
+    <div class="read"><p><strong>Where this matters for agents:</strong> a system prompt is usually one big multi-line f-string interpolating retrieved documents, recalled memory, and user context. Prompt engineering in Python <em>is</em> f-string ergonomics.</p></div>
+    <div class="note trap"><span class="tag">Security</span><p>Never f-string raw user input into a position where it can pose as an instruction. See prompt injection in Part 5 (section 29.3).</p></div>
+
+    <h3 id="s03-1">3.1 t-strings — deferred interpolation (3.14+)</h3>
+    <div class="read"><p>Same syntax with a <code>t</code> prefix, but the result is a <code>Template</code> object that keeps the literal parts and the interpolated values <em>separate</em> instead of a finished <code>str</code>.</p></div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python 3.14</span><span>string.templatelib</span></div>
+<pre><code class="py">from string.templatelib import Template
+
+name = "world"
+s: str      = f"Hello {name}"   # "Hello world"  (interpolated now)
+t: Template = t"Hello {name}"   # Template object (interpolation deferred)
+
+for item in t:
+    ...   # you can tell which parts are literal and which are user data</code></pre></div>
+    <div class="read"><p>Every injection class — SQL, shell, HTML, prompt — has one root cause: untrusted values become indistinguishable from trusted structure the moment you concatenate. A t-string keeps the boundary, so a library can escape interpolated values <em>because it can still tell which ones they are</em>.</p></div>
+    <div class="note legacy"><span class="tag">Recognise, don't adopt yet</span><p>Expect escaping-aware libraries over the next couple of years. It needs 3.14, which the ML stack does not fully support yet (section 0.2).</p></div>
+  </section>
+
+  <!-- ───────────────────────── 04 ───────────────────────── -->
+  <section id="s04">
+    <h2><span class="num">04</span>Functions — def, defaults, <code>*args</code>, <code>**kwargs</code></h2>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>def</span></div>
+<pre><code class="py">def greet(name: str) -&gt; str:
+    return f"Hello, {name}!"
+
+def search(query: str, top_k: int = 5) -&gt; list[str]:
+    return []
+
+search("hello")            # top_k = 5
+search("hello", top_k=3)   # keyword: clearest
+search("hello", 3)         # works, reads worse
+
+def check(message: str) -&gt; tuple[bool, str]:
+    return True, ""        # one tuple: (True, "")
+
+passed, reason = check("hello")   # unpacking</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>function</span></div>
+<pre><code class="js">function greet(name: string): string {
+  return `Hello, ${name}!`;
+}
+function search(query: string, topK = 5): string[] {
+  return [];
+}
+
+
+
+function check(message: string): [boolean, string] {
+  return [true, ""];
+}
+const [passed, reason] = check("hello");</code></pre></div>
+    </div>
+
+    <h3 id="s04-1">4.1 <code>*args</code> and <code>**kwargs</code></h3>
+    <div class="read"><p>They collect extra positional arguments (into a tuple) and keyword arguments (into a dict). The same stars in a call <em>spread</em> a collection.</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>collect and spread</span></div>
+<pre><code class="py">def log_all(*args, **kwargs):
+    print(args)     # (1, 2, 3)
+    print(kwargs)   # {'mode': 'debug', 'retries': 2}
+
+log_all(1, 2, 3, mode="debug", retries=2)
+
+args_list = [1, 2, 3]
+opts = {"mode": "debug", "retries": 2}
+log_all(*args_list, **opts)   # same call as above</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>rest and spread</span></div>
+<pre><code class="js">function logAll(...args: unknown[]) {}
+
+logAll(...argsList);
+someFn({ ...opts });   // ** is closest to object
+                       // spread into named params</code></pre></div>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Real use</span><span>caller overrides any LLM parameter</span></div>
+<pre><code class="py">def build_llm(**overrides) -&gt; ChatAnthropic:
+    params = {
+        "model":      settings.claude_model,
+        "max_tokens": settings.claude_max_tokens,
+        "streaming":  True,
+    }
+    params.update(overrides)       # caller wins
+    return ChatAnthropic(**params)
+
+build_llm()                                 # defaults
+build_llm(temperature=0, streaming=False)   # extraction-style call</code></pre></div>
+
+    <h3 id="s04-2">4.2 Keyword-only parameters</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>bare *</span></div>
+<pre><code class="py">def retrieve(query: str, *, top_k: int = 5, min_score: float = 0.5): ...
+#                        ^ everything after the bare * MUST be passed by keyword
+
+retrieve("hi", top_k=3)   # OK
+retrieve("hi", 3)         # TypeError</code></pre></div>
+    <div class="read"><p>Use it for functions with several optional knobs — it stops call sites turning into <code>retrieve("hi", 3, 0.7, True, False)</code>.</p></div>
+
+    <h3 id="s04-3">4.3 Functions are objects</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>registry.py pattern</span></div>
+<pre><code class="py">f = calculator                       # assign to a variable
+tools = {"calculator": calculator}   # store in a dict
+calculator.__name__                  # "calculator"
+calculator.__doc__                   # the docstring
+
+tool_map = {t.name: t for t in TOOLS}   # agent loop looks up the name Claude returns</code></pre></div>
+
+    <h3 id="s04-4">4.4 Lambdas (and why you rarely need them)</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>one expression only</span></div>
+<pre><code class="py">double = lambda n: n * 2
+sorted(docs, key=lambda d: d.score, reverse=True)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>arrow function</span></div>
+<pre><code class="js">const double = (n: number) =&gt; n * 2;
+docs.sort((a, b) =&gt; b.score - a.score);</code></pre></div>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p>A lambda is far weaker than an arrow function: one expression, no <code>if</code>/<code>return</code>/<code>try</code>. Its main legitimate job is a short <code>key=</code> for <code>sorted</code>, <code>min</code>, <code>max</code>. Anything longer is a named <code>def</code>.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 05 ───────────────────────── -->
+  <section id="s05">
+    <h2><span class="num">05</span>Strings, slicing, and indexing</h2>
+    <div class="read"><p>Slicing is everywhere in Python and has no direct JS syntax. The shape is <code>sequence[start:stop:step]</code>: start inclusive, stop exclusive, every part optional.</p></div>
+
+    <h3 id="s05-1">5.1 Slice syntax</h3>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 384" style="min-width:880px" role="img"
+          aria-label="A ruler over the string Hello comma space world, twelve characters. Positive indexes 0 to 12 sit between characters above; negative indexes minus 12 to minus 1 sit below. s colon 5 takes the first five characters, Hello. s minus 5 colon takes the last five, world, same as s 7 colon. s double colon minus 1 walks backwards and gives the reversed string. s double colon 2 takes every second character. A slice past the end returns an empty string, but an index past the end raises IndexError.">
+          <defs><marker id="p1f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="28" class="q-t">Indexes sit between the characters</text>
+          <text x="282" y="28" class="q-s">s = "Hello, world" · s[0:5] takes cells 0–4, stop is exclusive</text>
+          <!-- labels column -->
+          <text x="22" y="74" class="q-s">positive</text>
+          <text x="22" y="121" class="q-s">s</text>
+          <text x="22" y="168" class="q-s">negative</text>
+          <!-- positive boundary labels -->
+          <g class="q-c" text-anchor="middle">
+            <text x="140" y="74">0</text><text x="200" y="74">1</text><text x="260" y="74">2</text><text x="320" y="74">3</text><text x="380" y="74">4</text><text x="440" y="74">5</text><text x="500" y="74">6</text><text x="560" y="74">7</text><text x="620" y="74">8</text><text x="680" y="74">9</text><text x="740" y="74">10</text><text x="800" y="74">11</text><text x="860" y="74">12</text>
+          </g>
+          <!-- cells -->
+          <rect x="140" y="88" width="720" height="50" rx="8" class="c" stroke-width="1.3"/>
+          <g class="q-life"><line x1="200" y1="88" x2="200" y2="138"/><line x1="260" y1="88" x2="260" y2="138"/><line x1="320" y1="88" x2="320" y2="138"/><line x1="380" y1="88" x2="380" y2="138"/><line x1="440" y1="88" x2="440" y2="138"/><line x1="500" y1="88" x2="500" y2="138"/><line x1="560" y1="88" x2="560" y2="138"/><line x1="620" y1="88" x2="620" y2="138"/><line x1="680" y1="88" x2="680" y2="138"/><line x1="740" y1="88" x2="740" y2="138"/><line x1="800" y1="88" x2="800" y2="138"/></g>
+          <g class="q-h" text-anchor="middle">
+            <text x="170" y="119">H</text><text x="230" y="119">e</text><text x="290" y="119">l</text><text x="350" y="119">l</text><text x="410" y="119">o</text><text x="470" y="119">,</text><text x="530" y="119" class="q-s">space</text><text x="590" y="119">w</text><text x="650" y="119">o</text><text x="710" y="119">r</text><text x="770" y="119">l</text><text x="830" y="119">d</text>
+          </g>
+          <!-- negative -->
+          <g class="q-c" text-anchor="middle">
+            <text x="140" y="160">-12</text><text x="200" y="160">-11</text><text x="260" y="160">-10</text><text x="320" y="160">-9</text><text x="380" y="160">-8</text><text x="440" y="160">-7</text><text x="500" y="160">-6</text><text x="560" y="160">-5</text><text x="620" y="160">-4</text><text x="680" y="160">-3</text><text x="740" y="160">-2</text><text x="800" y="160">-1</text>
+          </g>
+          <text x="860" y="160" class="q-cs" text-anchor="middle">end</text>
+          <!-- slices -->
+          <text x="22" y="205" class="q-s">first / last N</text>
+          <rect x="140" y="184" width="300" height="34" rx="10" class="q-okb" stroke-width="1.3"/>
+          <text x="290" y="206" class="q-c" text-anchor="middle">s[:5] = s[0:5] → "Hello"</text>
+          <rect x="560" y="184" width="300" height="34" rx="10" class="q-okb" stroke-width="1.3"/>
+          <text x="710" y="206" class="q-c" text-anchor="middle">s[-5:] = s[7:] → "world"</text>
+          <text x="22" y="256" class="q-s">step −1</text>
+          <text x="500" y="244" class="q-c q-halo" text-anchor="middle">s[::-1] → "dlrow ,olleH"</text>
+          <line x1="860" y1="256" x2="144" y2="256" class="q-ar qs-c" marker-end="url(#p1f2a)"/>
+          <text x="22" y="298" class="q-s">step 2</text>
+          <g class="qd-c"><circle cx="170" cy="294" r="6"/><circle cx="290" cy="294" r="6"/><circle cx="410" cy="294" r="6"/><circle cx="530" cy="294" r="6"/><circle cx="650" cy="294" r="6"/><circle cx="770" cy="294" r="6"/></g>
+          <text x="872" y="298" class="q-c">s[::2]</text>
+          <text x="872" y="316" class="q-cs">"Hlo ol"</text>
+          <!-- throw vs not -->
+          <rect x="140" y="332" width="350" height="40" rx="20" class="q-okb" stroke-width="1.2"/>
+          <text x="160" y="357" class="q-c">"abc"[10:20] → ""</text><text x="330" y="357" class="q-s">slices never throw</text>
+          <rect x="510" y="332" width="350" height="40" rx="20" class="w" stroke-width="1.2"/>
+          <text x="530" y="357" class="q-c">"abc"[10] → IndexError</text><text x="728" y="357" class="q-s">indexing does</text>
+        </svg>
+      </div>
+      <figcaption><b>Think of indexes as fence posts, not boxes.</b> <code>s[a:b]</code> is everything between post <code>a</code> and post <code>b</code>; negative posts count from the end, which is why <code>[-5:]</code> means "the last five".</figcaption>
+    </figure>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>same syntax on lists</span></div>
+<pre><code class="py">history = history[cut:]         # drop the first `cut` items — JS: history.slice(cut)
+
+str(iterations[-1].get("result", ""))[:200]
+#   last item ^^^^                  ^^^^^ first 200 characters</code></pre></div>
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JavaScript</th></tr></thead><tbody>
+      <tr><td><code>s[0]</code></td><td><code>s[0]</code> / <code>s.charAt(0)</code></td></tr>
+      <tr><td><code>s[-1]</code></td><td><code>s.at(-1)</code> / <code>s[s.length - 1]</code></td></tr>
+      <tr><td><code>s[1:4]</code></td><td><code>s.slice(1, 4)</code></td></tr>
+      <tr><td><code>s[:5]</code></td><td><code>s.slice(0, 5)</code></td></tr>
+      <tr><td><code>s[-3:]</code></td><td><code>s.slice(-3)</code></td></tr>
+      <tr><td><code>s[::-1]</code></td><td><code>[...s].reverse().join("")</code></td></tr>
+      <tr><td><code>list[cut:]</code></td><td><code>list.slice(cut)</code></td></tr>
+    </tbody></table></div>
+
+    <h3 id="s05-2">5.2 String methods you will actually use</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>str methods</span></div>
+<pre><code class="py">text = "  Hello, World  "
+text.strip()                 # "Hello, World"  — trim()
+text.lstrip() / text.rstrip()
+text.lower() / text.upper()
+text.replace("World", "Claude")
+text.split(",")              # ["  Hello", " World  "]
+text.strip().split()         # ["Hello,", "World"]  — no arg: any whitespace
+"a,b,c".split(",", 1)        # ["a", "b,c"]         — maxsplit
+
+"Hello".startswith("He")     # True — agent_loop.py's memory guard
+"Hello".endswith("lo")       # True
+"ell" in "Hello"             # True — substring test, not indexOf
+"Hello".find("l")            # 2  (-1 if absent)
+"Hello".index("l")           # 2  (ValueError if absent)
+", ".join(["a", "b", "c"])   # "a, b, c" — separator FIRST
+"x".zfill(3)                 # "00x"</code></pre></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>separator.join(list)</span></div>
+<pre><code class="py">"\n\n---\n\n".join(sections)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>list.join(separator)</span></div>
+<pre><code class="js">sections.join("\n\n---\n\n")</code></pre></div>
+    </div>
+    <div class="read"><p><code>join</code> reads backwards to a JS developer — and it is exactly how you glue retrieved documents into one prompt block.</p></div>
+
+    <h3 id="s05-3">5.3 Strings are immutable</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>same as JS</span></div>
+<pre><code class="py">s = "hello"
+s[0] = "H"          # TypeError: 'str' object does not support item assignment
+s = "H" + s[1:]     # build a new string instead</code></pre></div>
+    <div class="read"><p>The performance consequence (building strings in loops) is covered in section 30.6.</p></div>
+
+    <h3 id="s05-4">5.4 <code>str</code> vs <code>bytes</code></h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>encode / decode</span></div>
+<pre><code class="py">text: str   = "héllo"
+data: bytes = text.encode("utf-8")   # b'h\xc3\xa9llo'
+back: str   = data.decode("utf-8")   # "héllo"</code></pre></div>
+    <div class="note trap"><span class="tag">Trap</span><p>You meet <code>bytes</code> in uploads (<code>await file.read()</code>) and SSE frames. Mixing them raises <code>TypeError: can't concat str to bytes</code> — always know which one you hold.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 06 ───────────────────────── -->
+  <section id="s06">
+    <h2><span class="num">06</span>Collections — list, tuple, dict, set</h2>
+    <div class="read"><p>Four built-in containers. Choosing correctly is most of the "Pythonic code" battle.</p></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 362" style="min-width:880px" role="img"
+          aria-label="Four collection cards. list, written with square brackets, is ordered, mutable, allows duplicates and cannot be a dict key; it is like a JS Array. tuple, written with parentheses, is ordered and allows duplicates but is not mutable, so it can be a dict key; it is like a frozen JS array. dict is ordered since Python 3.7, mutable, has unique keys and cannot itself be a key; it is like a Map or plain object. set is unordered, mutable, has no duplicates and is not hashable; it is like a JS Set. Rule: use a set for membership tests and a tuple for fixed shapes and keys.">
+          <!-- list -->
+          <rect x="22" y="16" width="222" height="256" rx="12" class="q-card"/>
+          <text x="40" y="46" class="q-h">list</text><text x="226" y="46" class="q-c" text-anchor="end">[1, 2, 3]</text>
+          <line x1="40" y1="60" x2="226" y2="60" class="q-life"/>
+          <text x="40" y="86" class="q-s">ordered</text><text x="226" y="86" class="q-t" text-anchor="end">yes</text>
+          <text x="40" y="112" class="q-s">mutable</text><text x="226" y="112" class="q-t" text-anchor="end">yes</text>
+          <text x="40" y="138" class="q-s">duplicates</text><text x="226" y="138" class="q-t" text-anchor="end">yes</text>
+          <text x="40" y="164" class="q-s">usable as dict key</text><text x="226" y="164" class="q-t" text-anchor="end">no</text>
+          <text x="40" y="196" class="q-s">default choice for sequences</text>
+          <rect x="40" y="218" width="186" height="38" rx="19" class="u" stroke-width="1.2"/><text x="133" y="242" class="q-c" text-anchor="middle">JS: Array</text>
+          <!-- tuple -->
+          <rect x="264" y="16" width="222" height="256" rx="12" class="q-card"/>
+          <text x="282" y="46" class="q-h">tuple</text><text x="468" y="46" class="q-c" text-anchor="end">(1, 2, 3)</text>
+          <line x1="282" y1="60" x2="468" y2="60" class="q-life"/>
+          <text x="282" y="86" class="q-s">ordered</text><text x="468" y="86" class="q-t" text-anchor="end">yes</text>
+          <text x="282" y="112" class="q-s">mutable</text><text x="468" y="112" class="q-t qe-w" text-anchor="end">no</text>
+          <text x="282" y="138" class="q-s">duplicates</text><text x="468" y="138" class="q-t" text-anchor="end">yes</text>
+          <text x="282" y="164" class="q-s">usable as dict key</text><text x="468" y="164" class="q-t qe-ok" text-anchor="end">yes</text>
+          <text x="282" y="196" class="q-s">fixed-shape records, returns</text>
+          <rect x="282" y="218" width="186" height="38" rx="19" class="u" stroke-width="1.2"/><text x="375" y="242" class="q-c" text-anchor="middle">JS: frozen array</text>
+          <!-- dict -->
+          <rect x="506" y="16" width="222" height="256" rx="12" class="q-card"/>
+          <text x="524" y="46" class="q-h">dict</text><text x="710" y="46" class="q-c" text-anchor="end">{"a": 1}</text>
+          <line x1="524" y1="60" x2="710" y2="60" class="q-life"/>
+          <text x="524" y="86" class="q-s">ordered</text><text x="710" y="86" class="q-t" text-anchor="end">yes · 3.7+</text>
+          <text x="524" y="112" class="q-s">mutable</text><text x="710" y="112" class="q-t" text-anchor="end">yes</text>
+          <text x="524" y="138" class="q-s">duplicates</text><text x="710" y="138" class="q-t qe-w" text-anchor="end">keys unique</text>
+          <text x="524" y="164" class="q-s">usable as dict key</text><text x="710" y="164" class="q-t" text-anchor="end">no</text>
+          <text x="524" y="196" class="q-s">lookup by key, O(1)</text>
+          <rect x="524" y="218" width="186" height="38" rx="19" class="u" stroke-width="1.2"/><text x="617" y="242" class="q-c" text-anchor="middle">JS: Map / object</text>
+          <!-- set -->
+          <rect x="748" y="16" width="230" height="256" rx="12" class="q-card"/>
+          <text x="766" y="46" class="q-h">set</text><text x="960" y="46" class="q-c" text-anchor="end">{1, 2, 3}</text>
+          <line x1="766" y1="60" x2="960" y2="60" class="q-life"/>
+          <text x="766" y="86" class="q-s">ordered</text><text x="960" y="86" class="q-t qe-w" text-anchor="end">no</text>
+          <text x="766" y="112" class="q-s">mutable</text><text x="960" y="112" class="q-t" text-anchor="end">yes</text>
+          <text x="766" y="138" class="q-s">duplicates</text><text x="960" y="138" class="q-t qe-w" text-anchor="end">no</text>
+          <text x="766" y="164" class="q-s">usable as dict key</text><text x="960" y="164" class="q-t" text-anchor="end">no</text>
+          <text x="766" y="196" class="q-s">dedupe, O(1) membership</text>
+          <rect x="766" y="218" width="194" height="38" rx="19" class="u" stroke-width="1.2"/><text x="863" y="242" class="q-c" text-anchor="middle">JS: Set</text>
+          <!-- rule band -->
+          <rect x="22" y="290" width="956" height="56" rx="10" class="c" stroke-width="1.2"/>
+          <text x="40" y="313" class="q-t">Pick by question: "in" inside a loop → set · fixed shape or dict key → tuple · lookup by name → dict</text>
+          <text x="40" y="333" class="q-s">x in list scans every item, O(n) · x in set / dict hashes once, O(1) · only immutable things (str, int, tuple) can be keys</text>
+        </svg>
+      </div>
+      <figcaption><b>The coloured word on each card is why you pick it.</b> A tuple can't change, so it can be a key; a set has no order and no duplicates; a dict's keys are unique; a list is the flexible default.</figcaption>
+    </figure>
+
+    <h3 id="s06-1">6.1 list</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>list methods</span></div>
+<pre><code class="py">items = []
+items.append("new")          # push
+items.extend(["a", "b"])     # concat in place
+items.insert(0, "first")     # unshift
+items.pop()                  # remove &amp; return last
+items.pop(0)                 # remove &amp; return first
+items.remove("a")            # by value; ValueError if absent
+"a" in items                 # membership — O(n)
+items.sort()                 # in place, returns None
+sorted(items)                # returns a new list
+items + other                # concatenation → new list
+items * 3                    # repetition</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>Array methods</span></div>
+<pre><code class="js">items.push("new");
+items.push(...["a", "b"]);
+items.unshift("first");
+items.pop();
+items.shift();
+
+items.includes("a");
+items.sort();
+[...items].sort();</code></pre></div>
+    </div>
+    <div class="note trap"><span class="tag">Trap</span><p><code>sort()</code> returns <code>None</code>. <code>x = items.sort()</code> sets <code>x</code> to <code>None</code>. Use <code>sorted(items)</code> when you want a value back.</p></div>
+
+    <h3 id="s06-2">6.2 tuple — the immutable, record-like one</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>PII redaction table</span></div>
+<pre><code class="py">point = (3, 4)
+x, y = point            # unpacking
+single = (42,)          # trailing comma required!
+empty = ()
+
+_PII_PATTERNS = [
+    (r"\b[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}\b", "[EMAIL]"),
+    (r"\b\d{3}-\d{2}-\d{4}\b", "[SSN]"),
+]
+for pattern, replacement in _PII_PATTERNS:
+    message = re.sub(pattern, replacement, message)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>destructuring in a loop</span></div>
+<pre><code class="js">const point = [3, 4] as const;
+const [x, y] = point;
+
+
+
+
+
+for (const [pattern, replacement] of PII_PATTERNS) {
+  message = message.replace(pattern, replacement);
+}</code></pre></div>
+    </div>
+    <div class="read"><p>Because tuples are immutable they can be dict keys and set members; lists cannot.</p></div>
+
+    <h3 id="s06-3">6.3 dict</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>dict</span></div>
+<pre><code class="py">person = {"name": "Alice", "age": 30}
+person["name"]              # KeyError if missing
+person.get("name")          # None if missing
+person.get("city", "?")     # default if missing
+person["city"] = "NYC"
+person.setdefault("tags", [])   # get-or-create
+"name" in person            # key membership
+del person["age"]
+person.pop("age", None)     # can't raise
+
+for key, value in person.items():
+    print(f"{key}: {value}")
+
+merged = {**base, "job_id": "123"}   # later keys win
+merged = base | {"job_id": "123"}    # 3.9+</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>object</span></div>
+<pre><code class="js">const person = { name: "Alice", age: 30 };
+
+person.name;                     // undefined if missing
+person.city ?? "?";
+person.city = "NYC";
+
+"name" in person;
+delete person.age;
+
+
+Object.entries(person).forEach(([k, v]) =&gt;
+  console.log(`${k}: ${v}`));
+
+const merged = { ...base, jobId: "123" };</code></pre></div>
+    </div>
+    <div class="note tip"><span class="tag">Do this</span><p><code>.get()</code> is your <code>?.</code> and <code>??</code> rolled into one. <code>tool_map.get(tool_name)</code> in <code>agent_loop.py</code> returns <code>None</code> for a tool Claude hallucinated instead of crashing the whole request — deliberate graceful degradation.</p></div>
+
+    <h3 id="s06-4">6.4 set — deduplication and fast membership</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>set algebra</span></div>
+<pre><code class="py">tool_names = ["calculator", "web_search", "calculator"]
+unique = set(tool_names)             # {"calculator", "web_search"}
+", ".join(set(tool_names))           # what _summarize_iterations() does
+
+a, b = {1, 2, 3}, {3, 4}
+a | b     # union        {1, 2, 3, 4}
+a &amp; b     # intersection {3}
+a - b     # difference   {1, 2}
+a ^ b     # symmetric    {1, 2, 4}
+"calculator" in unique               # O(1) — vs O(n) for a list</code></pre></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Use a set the moment you write <code>if x in some_long_list</code> inside a loop. On 10,000 items a list is a linear scan; a set is one hash lookup.</p></div>
+
+    <h3 id="s06-5">6.5 Useful built-ins over collections</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>built-ins</span></div>
+<pre><code class="py">len(x); sum(scores); min(scores); max(scores)
+max(docs, key=lambda d: d.score)     # best document
+sorted(docs, key=lambda d: d.score, reverse=True)
+any(d.score &gt; 0.9 for d in docs)     # short-circuits
+all(d.score &gt; 0.5 for d in docs)
+zip(names, scores)                   # pair up two sequences
+reversed(items)
+list(range(5))                       # [0, 1, 2, 3, 4]
+range(1, 10, 2)                      # 1, 3, 5, 7, 9
+
+for i, doc in enumerate(docs, 1):    # retriever.format_for_prompt()
+    print(f"[Document {i}] {doc.source}")</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>closest equivalents</span></div>
+<pre><code class="js">arr.length; /* sum: */ arr.reduce((a, b) =&gt; a + b, 0);
+
+
+docs.some(d =&gt; d.score &gt; 0.9);
+docs.every(d =&gt; d.score &gt; 0.5);
+
+
+
+
+
+docs.forEach((doc, idx) =&gt;
+  console.log(`[Document ${idx + 1}] ${doc.source}`));</code></pre></div>
+    </div>
+
+    <h3 id="s06-6">6.6 <code>collections</code> — standard-library upgrades</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>defaultdict · Counter · deque</span></div>
+<pre><code class="py">from collections import defaultdict, Counter, deque
+
+by_source = defaultdict(list)        # no more "if key not in d: d[key] = []"
+for doc in docs:
+    by_source[doc.source].append(doc)
+
+tool_usage = Counter(it["tool"] for it in iterations)
+tool_usage.most_common(3)            # [("calculator", 5), ("web_search", 2)]
+
+recent = deque(maxlen=20)            # O(1) at both ends; drops the oldest when full
+recent.append(message)</code></pre></div>
+    <div class="read"><p>A <code>deque(maxlen=N)</code> is a neat sliding-window conversation buffer when you don't need the token-aware trimming that <code>TokenBudget</code> does.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 07 ───────────────────────── -->
+  <section id="s07">
+    <h2><span class="num">07</span>Comprehensions and generator expressions</h2>
+    <div class="read"><p>A comprehension builds a collection from an iterable in one expression. It is the most recognisably Pythonic construct, and it replaces <code>.filter().map()</code> chains.</p></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 372" style="min-width:880px" role="img"
+          aria-label="Anatomy of the list comprehension n times 2 for n in numbers if n mod 2 equals 0. It has three parts: the expression n times 2, the loop for n in numbers, and the filter if n mod 2 equals 0. They are written expression first, but they run loop first, then filter, then expression. In JavaScript the loop source is the numbers array, the filter is dot filter, and the expression is dot map, giving numbers dot filter dot map. Below, the bracket type decides the result: square brackets make a list, braces with key colon value make a dict, braces alone make a set, and parentheses make a lazy generator.">
+          <defs><marker id="p1f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="28" class="q-t">[ expression  for item in iterable  if condition ]</text>
+          <text x="420" y="28" class="q-s">written left to right · runs ① loop → ② filter → ③ expression</text>
+          <text x="40" y="88" class="q-h">[</text>
+          <rect x="62" y="48" width="200" height="66" rx="12" class="c" stroke-width="1.4"/>
+          <circle cx="80" cy="66" r="9" class="qd-c"/><text x="80" y="70" class="q-n" text-anchor="middle">3</text>
+          <text x="162" y="84" class="q-c" text-anchor="middle">n * 2</text><text x="162" y="104" class="q-s" text-anchor="middle">expression · runs last</text>
+          <rect x="282" y="48" width="300" height="66" rx="12" class="c" stroke-width="1.4"/>
+          <circle cx="300" cy="66" r="9" class="qd-c"/><text x="300" y="70" class="q-n" text-anchor="middle">1</text>
+          <text x="432" y="84" class="q-c" text-anchor="middle">for n in numbers</text><text x="432" y="104" class="q-s" text-anchor="middle">loop · runs first</text>
+          <rect x="602" y="48" width="300" height="66" rx="12" class="c" stroke-width="1.4"/>
+          <circle cx="620" cy="66" r="9" class="qd-c"/><text x="620" y="70" class="q-n" text-anchor="middle">2</text>
+          <text x="752" y="84" class="q-c" text-anchor="middle">if n % 2 == 0</text><text x="752" y="104" class="q-s" text-anchor="middle">filter · optional</text>
+          <text x="918" y="88" class="q-h">]</text>
+          <!-- down to JS -->
+          <line x1="162" y1="114" x2="162" y2="152" class="q-ar qs-u" marker-end="url(#p1f4a)"/><text x="174" y="138" class="q-s">is like</text>
+          <line x1="432" y1="114" x2="432" y2="152" class="q-ar qs-u" marker-end="url(#p1f4a)"/><text x="444" y="138" class="q-s">is like</text>
+          <line x1="752" y1="114" x2="752" y2="152" class="q-ar qs-u" marker-end="url(#p1f4a)"/><text x="764" y="138" class="q-s">is like</text>
+          <rect x="62" y="156" width="200" height="40" rx="20" class="u" stroke-width="1.2"/><text x="162" y="181" class="q-c" text-anchor="middle">.map(n =&gt; n * 2)</text>
+          <rect x="282" y="156" width="300" height="40" rx="20" class="u" stroke-width="1.2"/><text x="432" y="181" class="q-c" text-anchor="middle">numbers  (the source)</text>
+          <rect x="602" y="156" width="300" height="40" rx="20" class="u" stroke-width="1.2"/><text x="752" y="181" class="q-c" text-anchor="middle">.filter(n =&gt; n % 2 === 0)</text>
+          <!-- JS chain band -->
+          <rect x="22" y="214" width="956" height="48" rx="10" class="u" stroke-width="1.2"/>
+          <text x="40" y="243" class="q-t">JS order</text>
+          <text x="130" y="243" class="q-c">numbers.filter(n =&gt; n % 2 === 0).map(n =&gt; n * 2)   // [4, 8]</text>
+          <!-- brackets row -->
+          <text x="22" y="292" class="q-t">The brackets pick the result</text>
+          <rect x="22" y="304" width="224" height="52" rx="12" class="q-card"/><text x="40" y="327" class="q-c">[x for …]</text><text x="40" y="345" class="q-s">list, built now</text>
+          <rect x="266" y="304" width="224" height="52" rx="12" class="q-card"/><text x="284" y="327" class="q-c">{k: v for …}</text><text x="284" y="345" class="q-s">dict</text>
+          <rect x="510" y="304" width="224" height="52" rx="12" class="q-card"/><text x="528" y="327" class="q-c">{x for …}</text><text x="528" y="345" class="q-s">set, unique values</text>
+          <rect x="754" y="304" width="224" height="52" rx="12" class="q-okb" stroke-width="1.3"/><text x="772" y="327" class="q-c">(x for …)</text><text x="772" y="345" class="q-s">generator — lazy, one at a time</text>
+        </svg>
+      </div>
+      <figcaption><b>Read a comprehension from the middle out.</b> The <code>for</code> runs first, the <code>if</code> filters, and the expression written at the front is applied last — the reverse of where it sits on the page.</figcaption>
+    </figure>
+
+    <h3 id="s07-1">7.1 List comprehension</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>[expr for x in xs if cond]</span></div>
+<pre><code class="py">numbers = [1, 2, 3, 4, 5]
+doubled = [n * 2 for n in numbers]               # [2, 4, 6, 8, 10]
+evens   = [n for n in numbers if n % 2 == 0]     # [2, 4]
+both    = [n * 2 for n in numbers if n % 2 == 0] # [4, 8]
+
+snippets = [r.get("content", "") for r in results]
+
+system  = [m for m in messages if isinstance(m, SystemMessage)]
+history = [m for m in messages if not isinstance(m, SystemMessage)]</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>map / filter</span></div>
+<pre><code class="js">const doubled = numbers.map(n =&gt; n * 2);
+const evens   = numbers.filter(n =&gt; n % 2 === 0);
+
+
+
+const system = messages.filter(
+  m =&gt; m instanceof SystemMessage);</code></pre></div>
+    </div>
+
+    <h3 id="s07-2">7.2 Dict and set comprehensions</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>tool registry</span></div>
+<pre><code class="py">tool_map = {t.name: t for t in TOOLS if t.name != "rag_retrieve"}
+# {"web_search": &lt;tool&gt;, "calculator": &lt;tool&gt;}
+
+sources = {doc.source for doc in docs}   # unique sources</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>fromEntries</span></div>
+<pre><code class="js">const toolMap = Object.fromEntries(
+  TOOLS.filter(t =&gt; t.name !== "rag_retrieve")
+       .map(t =&gt; [t.name, t]));
+const sources = new Set(docs.map(d =&gt; d.source));</code></pre></div>
+    </div>
+
+    <h3 id="s07-3">7.3 Generator expressions — the lazy version</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>swap [ ] for ( )</span></div>
+<pre><code class="py">total = sum([len(m.content) // 4 for m in messages])   # builds the whole list first
+total = sum(len(m.content) // 4 for m in messages)     # one value at a time, no list
+
+# the token estimator:
+return sum(
+    len(m.content) // 4
+    if isinstance(m.content, str) else 0
+    for m in messages
+)</code></pre></div>
+    <div class="read"><p>Over 100,000 chunks, a generator uses constant memory; a list comprehension allocates all 100,000.</p></div>
+    <div class="note tip"><span class="tag">Rule of thumb</span><p>Feeding the result straight into <code>sum</code>, <code>any</code>, <code>all</code>, <code>max</code>, <code>min</code>, <code>join</code>, or a <code>for</code> loop → generator expression. Need to index it, iterate twice, or take <code>len()</code> → list comprehension.</p></div>
+
+    <h3 id="s07-4">7.4 When <em>not</em> to use a comprehension</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Unreadable</span><span>two loops, three conditions</span></div>
+<pre><code class="py">results = [transform(x) for sub in data
+           for x in sub
+           if x.ok and x.score &gt; 0.5 and not x.stale]</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Clearer</span><span>a plain loop</span></div>
+<pre><code class="py">results = []
+for sub in data:
+    for x in sub:
+        if not x.ok or x.stale:
+            continue
+        if x.score &gt; 0.5:
+            results.append(transform(x))</code></pre></div>
+    </div>
+    <div class="read"><p>If it doesn't fit comfortably on one or two lines, write a loop. Comprehensions also can't hold <code>try/except</code> or a statement-level <code>await</code> (async comprehensions exist — section 24).</p></div>
+  </section>
+
+  <!-- ───────────────────────── 08 ───────────────────────── -->
+  <section id="s08">
+    <h2><span class="num">08</span>Control flow, truthiness, and None</h2>
+
+    <h3 id="s08-1">8.1 if / elif / else</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>elif · ternary</span></div>
+<pre><code class="py">if score &gt; 0.9:
+    grade = "A"
+elif score &gt; 0.7:          # elif, not else if
+    grade = "B"
+else:
+    grade = "C"
+
+label = "high" if score &gt; 0.7 else "low"
+#       ^if true              ^if false</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>else if · ? :</span></div>
+<pre><code class="js">if (score &gt; 0.9) {
+  grade = "A";
+} else if (score &gt; 0.7) {
+  grade = "B";
+} else {
+  grade = "C";
+}
+const label = score &gt; 0.7 ? "high" : "low";</code></pre></div>
+    </div>
+    <div class="read"><p><strong>Indentation is the block delimiter.</strong> No braces; four spaces is universal; mixing tabs and spaces is a syntax error.</p></div>
+
+    <h3 id="s08-2">8.2 Loops, and <code>for/else</code></h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>for · while · for/else</span></div>
+<pre><code class="py">for item in items: ...
+for i in range(10): ...
+for i, item in enumerate(items): ...
+for k, v in d.items(): ...
+while condition: ...          # break / continue as in JS
+
+for tool in TOOLS:            # else runs only if the loop finished WITHOUT break
+    if tool.name == wanted:
+        break
+else:
+    raise ValueError(f"no tool named {wanted}")</code></pre></div>
+    <div class="read"><p><code>for/else</code> has no JS equivalent and is rare, but you'll meet it in library code — read <code>else</code> as "no break happened".</p></div>
+
+    <h3 id="s08-3">8.3 <code>match</code> — structural pattern matching (3.10+)</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>match / case</span></div>
+<pre><code class="py">match event["type"]:
+    case "token":
+        yield event["content"]
+    case "tool_call":
+        run_tool(event)
+    case "done" | "error":     # multiple patterns
+        return
+    case _:                    # default
+        log.warning("unknown event %s", event["type"])
+
+match tool_call:               # it can destructure
+    case {"name": "calculator", "args": {"expression": expr}}:
+        return safe_eval(expr)
+    case {"name": name}:
+        return f"unknown tool {name}"</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>switch</span></div>
+<pre><code class="js">switch (event.type) {
+  case "token": yield event.content; break;
+  case "tool_call": runTool(event); break;
+  case "done":
+  case "error": return;
+  default: console.warn("unknown", event.type);
+}
+
+// no destructuring in switch — you would
+// write if (tc.name === "calculator") { ... }</code></pre></div>
+    </div>
+
+    <h3 id="s08-4">8.4 Truthiness</h3>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 318" style="min-width:880px" role="img"
+          aria-label="Two panels of falsy values. Python's falsy values are None, False, 0, 0.0, the empty string, the empty list, the empty dict and the empty set. JavaScript's falsy values are null, undefined, false, 0, minus 0, NaN, the empty string and 0n. The empty list and empty dict are falsy in Python but truthy in JavaScript, so if docs skips an empty list in Python but runs in JavaScript. A second trap: count or 10 turns a valid zero into ten.">
+          <rect x="22" y="16" width="470" height="196" rx="14" class="band"/>
+          <text x="40" y="42" class="q-t">Python · falsy</text><text x="154" y="42" class="q-s">everything else is truthy</text>
+          <g>
+            <rect x="40" y="58" width="100" height="38" rx="19" class="c" stroke-width="1.2"/><text x="90" y="82" class="q-c" text-anchor="middle">None</text>
+            <rect x="152" y="58" width="100" height="38" rx="19" class="c" stroke-width="1.2"/><text x="202" y="82" class="q-c" text-anchor="middle">False</text>
+            <rect x="264" y="58" width="100" height="38" rx="19" class="c" stroke-width="1.2"/><text x="314" y="82" class="q-c" text-anchor="middle">0</text>
+            <rect x="376" y="58" width="100" height="38" rx="19" class="c" stroke-width="1.2"/><text x="426" y="82" class="q-c" text-anchor="middle">0.0</text>
+            <rect x="40" y="108" width="100" height="38" rx="19" class="c" stroke-width="1.2"/><text x="90" y="132" class="q-c" text-anchor="middle">""</text>
+            <rect x="152" y="108" width="100" height="38" rx="19" class="w" stroke-width="2"/><text x="202" y="132" class="q-c" text-anchor="middle">[]</text>
+            <rect x="264" y="108" width="100" height="38" rx="19" class="w" stroke-width="2"/><text x="314" y="132" class="q-c" text-anchor="middle">{}</text>
+            <rect x="376" y="108" width="100" height="38" rx="19" class="c" stroke-width="1.2"/><text x="426" y="132" class="q-c" text-anchor="middle">set()</text>
+          </g>
+          <text x="40" y="176" class="q-s">empty containers are falsy · no NaN rule</text>
+          <text x="40" y="196" class="q-c">if docs:  # False for []</text>
+          <rect x="508" y="16" width="470" height="196" rx="14" class="band"/>
+          <text x="526" y="42" class="q-t">JavaScript · falsy</text><text x="664" y="42" class="q-s">everything else is truthy</text>
+          <g>
+            <rect x="526" y="58" width="100" height="38" rx="19" class="u" stroke-width="1.2"/><text x="576" y="82" class="q-c" text-anchor="middle">null</text>
+            <rect x="638" y="58" width="100" height="38" rx="19" class="u" stroke-width="1.2"/><text x="688" y="82" class="q-c" text-anchor="middle">undefined</text>
+            <rect x="750" y="58" width="100" height="38" rx="19" class="u" stroke-width="1.2"/><text x="800" y="82" class="q-c" text-anchor="middle">false</text>
+            <rect x="862" y="58" width="100" height="38" rx="19" class="u" stroke-width="1.2"/><text x="912" y="82" class="q-c" text-anchor="middle">0  -0</text>
+            <rect x="526" y="108" width="100" height="38" rx="19" class="u" stroke-width="1.2"/><text x="576" y="132" class="q-c" text-anchor="middle">NaN</text>
+            <rect x="638" y="108" width="100" height="38" rx="19" class="u" stroke-width="1.2"/><text x="688" y="132" class="q-c" text-anchor="middle">""</text>
+            <rect x="750" y="108" width="100" height="38" rx="19" class="u" stroke-width="1.2"/><text x="800" y="132" class="q-c" text-anchor="middle">0n</text>
+          </g>
+          <text x="526" y="176" class="q-s"><tspan class="qe-w">[] and {} are truthy here</tspan> · arrays always pass</text>
+          <text x="526" y="196" class="q-c">if (docs) { /* runs! */ }</text>
+          <!-- traps -->
+          <rect x="22" y="228" width="470" height="74" rx="10" class="w" stroke-width="1.2"/>
+          <text x="40" y="252" class="q-t">Porting trap: [] and {}</text>
+          <text x="40" y="272" class="q-s">a JS "if (list)" that always ran now skips empty lists</text>
+          <text x="40" y="290" class="q-s">check len(x) or "is None" when you mean "missing"</text>
+          <rect x="508" y="228" width="470" height="74" rx="10" class="w" stroke-width="1.2"/>
+          <text x="526" y="252" class="q-t">Zero trap: count or 10</text>
+          <text x="526" y="272" class="q-s">a legitimate 0 is falsy, so it becomes 10 — same as JS ||</text>
+          <text x="526" y="290" class="q-c">count if count is not None else 10</text>
+        </svg>
+      </div>
+      <figcaption><b>Empty containers flip sides.</b> In Python an empty list or dict is falsy; in JS it is truthy. That one difference is a real source of bugs when porting logic.</figcaption>
+    </figure>
+
+    <h3 id="s08-5">8.5 <code>is</code> vs <code>==</code>, and None checks</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>identity vs equality</span></div>
+<pre><code class="py">if value is None: ...        # correct — identity check
+if value is not None: ...    # correct
+if value == None: ...        # works, non-idiomatic, can be wrong for custom classes
+
+a = [1, 2]; b = [1, 2]
+a == b      # True  — same contents (calls __eq__)
+a is b      # False — different objects (like === on references)</code></pre></div>
+    <div class="read"><p>For the singletons <code>None</code>, <code>True</code>, <code>False</code>, always use <code>is</code>.</p></div>
+
+    <h3 id="s08-6">8.6 <code>or</code> / <code>and</code> as value expressions</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>short-circuit values</span></div>
+<pre><code class="py">result = snippets or "No results"
+value  = data.get("key") or "default"
+name   = user.name and user.name.upper()
+
+# no ?? operator — the closest is:
+value = default if x is None else x</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>|| &amp;&amp; ??</span></div>
+<pre><code class="js">const result = snippets || "No results";
+const value  = data.key || "default";
+const name   = user.name &amp;&amp; user.name.toUpperCase();
+
+const value2 = x ?? fallback;</code></pre></div>
+    </div>
+
+    <h3 id="s08-7">8.7 The walrus operator <code>:=</code></h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>assign inside an expression</span></div>
+<pre><code class="py">if (n := len(docs)) &gt; 5:
+    print(f"trimming {n} documents")
+
+while (chunk := await stream.read()):
+    yield chunk</code></pre></div>
+    <div class="read"><p>Handy but easy to overuse — reach for it when it saves a genuinely duplicated call.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 09 ───────────────────────── -->
+  <section id="s09">
+    <h2><span class="num">09</span>Classes, <code>self</code>, and dunder methods</h2>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>class</span></div>
+<pre><code class="py">class EmbeddingClient:
+    DIMENSIONS = 1024                  # shared by all instances
+
+    def __init__(self, model_path: str):   # constructor
+        self.model_path = model_path   # self == this, EXPLICIT
+        self._cache = {}               # _ = internal by convention
+
+    async def embed(self, text: str) -&gt; list[float]:
+        return await self._run(text)
+
+    @staticmethod
+    def normalize(v: list[float]) -&gt; list[float]: ...
+
+    @classmethod
+    def from_settings(cls) -&gt; "EmbeddingClient":
+        return cls(model_path=settings.model_path)
+
+    @property
+    def dim(self) -&gt; int:              # read as an attribute
+        return self.DIMENSIONS
+
+client = EmbeddingClient("/path")      # NO new
+vec = await client.embed("hello")
+client.dim                             # not client.dim()</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>class</span></div>
+<pre><code class="js">class EmbeddingClient {
+  static readonly DIMENSIONS = 1024;
+
+  private cache = {};
+  constructor(private modelPath: string) {}
+
+
+  async embed(text: string): Promise&lt;number[]&gt; {
+    /* ... */
+  }
+  static normalize(v: number[]): number[] {
+    /* ... */
+  }
+  // no classmethod — a static factory instead
+
+
+
+  get dim(): number {
+    return EmbeddingClient.DIMENSIONS;
+  }
+}
+const client = new EmbeddingClient("/path");</code></pre></div>
+    </div>
+    <div class="note trap"><span class="tag">Three differences that trip people up</span>
+      <p>1. <strong><code>self</code> is explicit and mandatory</strong> on every instance method. Forget it and you get <code>TypeError: embed() takes 1 positional argument but 2 were given</code>.</p>
+      <p>2. <strong>No <code>new</code>.</strong> <code>EmbeddingClient()</code> calls <code>__init__</code>.</p>
+      <p>3. <strong>No true <code>private</code>.</strong> <code>_x</code> is a convention; <code>__x</code> triggers name mangling, which discourages but doesn't prevent access.</p>
+    </div>
+
+    <h3 id="s09-1">9.1 Dunder ("double underscore") methods</h3>
+    <div class="read"><p>They hook into language syntax. You mostly <em>use</em> them, but recognising them makes library code readable.</p></div>
+    <div class="tbl"><table><thead><tr><th>Method</th><th>Triggered by</th><th>Purpose</th></tr></thead><tbody>
+      <tr><td><code>__init__</code></td><td><code>Cls()</code></td><td>constructor</td></tr>
+      <tr><td><code>__repr__</code></td><td><code>repr(x)</code>, REPL echo</td><td>developer-facing string</td></tr>
+      <tr><td><code>__str__</code></td><td><code>str(x)</code>, <code>print(x)</code></td><td>user-facing string</td></tr>
+      <tr><td><code>__eq__</code></td><td><code>a == b</code></td><td>equality</td></tr>
+      <tr><td><code>__hash__</code></td><td>set / dict key</td><td>hashability</td></tr>
+      <tr><td><code>__len__</code></td><td><code>len(x)</code></td><td>length</td></tr>
+      <tr><td><code>__iter__</code></td><td><code>for x in obj</code></td><td>iteration</td></tr>
+      <tr><td><code>__getitem__</code></td><td><code>obj[k]</code></td><td>indexing</td></tr>
+      <tr><td><code>__contains__</code></td><td><code>x in obj</code></td><td>membership</td></tr>
+      <tr><td><code>__call__</code></td><td><code>obj()</code></td><td>callable instances</td></tr>
+      <tr><td><code>__enter__</code> / <code>__exit__</code></td><td><code>with obj:</code></td><td>context manager</td></tr>
+      <tr><td><code>__aenter__</code> / <code>__aexit__</code></td><td><code>async with obj:</code></td><td>async context manager</td></tr>
+    </tbody></table></div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>__repr__</span></div>
+<pre><code class="py">class Document:
+    def __init__(self, content: str, score: float):
+        self.content = content
+        self.score = score
+
+    def __repr__(self) -&gt; str:
+        return f"Document(score={self.score:.2f}, content={self.content[:30]!r})"</code></pre></div>
+    <div class="read"><p><code>@dataclass</code> generates <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> for you — section 16.</p></div>
+
+    <h3 id="s09-2">9.2 Inheritance</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>class Child(Parent)</span></div>
+<pre><code class="py">class BaseTool:
+    def run(self, **kwargs) -&gt; str:
+        raise NotImplementedError
+
+class Calculator(BaseTool):
+    def __init__(self, precision: int = 2):
+        super().__init__()              # parent constructor
+        self.precision = precision
+
+    def run(self, expression: str) -&gt; str:
+        return str(safe_eval(expression))
+
+isinstance(Calculator(), BaseTool)      # True</code></pre></div>
+    <div class="read"><p>Python supports multiple inheritance (Pydantic and LangChain use it heavily). In your own code, prefer composition unless you have a reason.</p></div>
+
+    <h3 id="s09-3">9.3 Duck typing and <code>Protocol</code></h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>structural interface</span></div>
+<pre><code class="py">from typing import Protocol
+
+class Embedder(Protocol):
+    async def embed(self, text: str) -&gt; list[float]: ...
+
+async def index(chunks: list[str], embedder: Embedder) -&gt; None:
+    # any object with a matching embed() fits — no inheritance
+    for c in chunks:
+        vec = await embedder.embed(c)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>interface</span></div>
+<pre><code class="js">interface Embedder {
+  embed(text: string): Promise&lt;number[]&gt;;
+}</code></pre></div>
+    </div>
+    <div class="read"><p>This is how you make a RAG pipeline swappable between BGE-M3, an API embedder, and a fake for tests.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 10 ───────────────────────── -->
+  <section id="s10">
+    <h2><span class="num">10</span>Decorators</h2>
+    <div class="read"><p>A decorator is a function that wraps another function or class to add behaviour, written with <code>@</code> above the target. <code>@tool</code> over <code>def web_search</code> is exactly <code>web_search = tool(web_search)</code>.</p></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 412" style="min-width:880px" role="img"
+          aria-label="What you write, at timed above async def retrieve, is rewritten by Python to retrieve equals timed of retrieve. Afterwards the name retrieve points to a wrapper made by timed. Calling it runs three steps: the wrapper starts a timer, calls the original retrieve which it holds in a closure, then in a finally block logs how long it took, even if the call raised. Aside: without functools.wraps the wrapper's name is wrapper and its docstring is None, so the LangChain tool decorator would send Claude an empty description. A decorator with arguments, like retry with times equals 3, adds one more layer: retry of 3 returns the decorator, which returns the wrapper.">
+          <defs><marker id="p1f6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- row 1 -->
+          <rect x="22" y="16" width="300" height="76" rx="12" class="c" stroke-width="1.3"/>
+          <text x="40" y="38" class="q-s">what you write</text>
+          <text x="40" y="60" class="q-c">@timed</text>
+          <text x="40" y="80" class="q-c">async def retrieve(q): ...</text>
+          <line x1="322" y1="54" x2="476" y2="54" class="q-ar" marker-end="url(#p1f6a)"/>
+          <text x="399" y="44" class="q-s q-halo" text-anchor="middle">Python rewrites to</text>
+          <rect x="480" y="16" width="498" height="76" rx="12" class="k" stroke-width="1.3"/>
+          <text x="498" y="38" class="q-s">what actually happens, at definition time</text>
+          <text x="498" y="66" class="q-c">retrieve = timed(retrieve)</text>
+          <!-- name pill -->
+          <rect x="22" y="196" width="150" height="56" rx="28" class="c" stroke-width="1.4"/>
+          <text x="97" y="220" class="q-c" text-anchor="middle">retrieve</text><text x="97" y="239" class="q-s" text-anchor="middle">the name</text>
+          <line x1="172" y1="224" x2="236" y2="224" class="q-ar" marker-end="url(#p1f6a)"/>
+          <text x="204" y="214" class="q-s q-halo" text-anchor="middle">now →</text>
+          <!-- wrapper -->
+          <rect x="240" y="116" width="470" height="220" rx="14" class="k" stroke-width="2.2"/>
+          <text x="258" y="142" class="q-t">wrapper</text><text x="324" y="142" class="q-s">made by timed(fn) · what callers really call</text>
+          <circle cx="268" cy="170" r="9" class="qd-k"/><text x="268" y="174" class="q-n" text-anchor="middle">1</text>
+          <text x="286" y="175" class="q-c">start = time.perf_counter()</text>
+          <rect x="262" y="194" width="426" height="64" rx="10" class="c" stroke-width="1.3"/>
+          <circle cx="282" cy="216" r="9" class="qd-c"/><text x="282" y="220" class="q-n" text-anchor="middle">2</text>
+          <text x="300" y="221" class="q-t">return await fn(*args, **kwargs)</text>
+          <text x="280" y="243" class="q-s">the original retrieve, held in a closure as fn</text>
+          <circle cx="268" cy="290" r="9" class="qd-k"/><text x="268" y="294" class="q-n" text-anchor="middle">3</text>
+          <text x="286" y="295" class="q-c">finally: log "took 0.214s"</text>
+          <text x="286" y="316" class="q-s">runs even if step 2 raised</text>
+          <!-- aside -->
+          <rect x="730" y="116" width="248" height="100" rx="12" class="w" stroke-width="1.3"/>
+          <text x="748" y="142" class="q-t">No @functools.wraps?</text>
+          <text x="748" y="164" class="q-s">__name__ becomes "wrapper"</text>
+          <text x="748" y="184" class="q-s">__doc__ becomes None, so</text>
+          <text x="748" y="204" class="q-s">@tool tells Claude nothing</text>
+          <rect x="730" y="236" width="248" height="100" rx="12" class="q-okb" stroke-width="1.3"/>
+          <text x="748" y="262" class="q-t qe-ok">With @functools.wraps(fn)</text>
+          <text x="748" y="284" class="q-s">name and docstring are copied</text>
+          <text x="748" y="304" class="q-s">from fn onto the wrapper</text>
+          <!-- args band -->
+          <rect x="22" y="352" width="956" height="48" rx="10" class="g" stroke-width="1.1"/>
+          <text x="40" y="381" class="q-t">With arguments</text>
+          <text x="166" y="381" class="q-c">@retry(times=3)</text>
+          <text x="300" y="381" class="q-s">one more layer: retry(3) returns the decorator → the decorator returns the wrapper</text>
+        </svg>
+      </div>
+      <figcaption><b>A decorator swaps the function behind a name.</b> After <code>@timed</code>, <code>retrieve</code> points at a wrapper that runs code before and after the original — which is why the wrapper must copy the original's name and docstring.</figcaption>
+    </figure>
+
+    <h3 id="s10-1">10.1 Decorators you will meet in agent code</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>@tool · @dataclass · @property · @staticmethod · @router.post</span></div>
+<pre><code class="py">from langchain_core.tools import tool
+
+@tool        # LangChain reads the DOCSTRING and TYPE HINTS to build the JSON schema Claude sees
+def calculator(expression: str) -&gt; str:
+    """Evaluate a mathematical expression. Use for arithmetic, percentages,
+    and unit conversions. Example inputs: '15 * 1.08', '(100 - 20) / 4'."""
+    ...
+
+from dataclasses import dataclass
+
+@dataclass   # generates __init__, __repr__, __eq__
+class Document:
+    content: str
+    source: str
+    score: float
+
+class TokenBudget:
+    USABLE_LIMIT = 193_904
+
+    @property                    # budget.remaining, not budget.remaining()
+    def remaining(self) -&gt; int:
+        return self.USABLE_LIMIT - self.used
+
+    @staticmethod                # no self
+    def _estimate(messages: list[BaseMessage]) -&gt; int: ...
+
+@router.post("/agent/chat")      # FastAPI route registration
+async def agent_chat(request: AgentRequest): ...</code></pre></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>@dataclass writes this for you</span></div>
+<pre><code class="py">class Document:
+    def __init__(self, content: str, source: str, score: float):
+        self.content = content
+        self.source = source
+        self.score = score</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>analogues</span></div>
+<pre><code class="js">class TokenBudget {
+  get remaining(): number { /* ... */ }   // @property
+}
+@Post("/agent/chat")                      // NestJS
+async agentChat() {}</code></pre></div>
+    </div>
+
+    <h3 id="s10-2">10.2 Writing your own</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>take a function, return a wrapper</span></div>
+<pre><code class="py">import functools, time, logging
+log = logging.getLogger(__name__)
+
+def timed(fn):
+    @functools.wraps(fn)              # preserves __name__ and __doc__ — always include
+    async def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        try:
+            return await fn(*args, **kwargs)
+        finally:
+            log.info("%s took %.3fs", fn.__name__, time.perf_counter() - start)
+    return wrapper
+
+@timed
+async def retrieve(query: str) -&gt; list[Document]: ...</code></pre></div>
+    <div class="note trap"><span class="tag">Trap</span><p>Without <code>@functools.wraps</code> the wrapper's <code>__doc__</code> is <code>None</code> — and since <code>@tool</code> reads the docstring to tell Claude what a tool does, a careless decorator can silently blind your agent.</p></div>
+
+    <h3 id="s10-3">10.3 Decorators with arguments</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>one more layer of nesting</span></div>
+<pre><code class="py">def retry(times: int = 3, delay: float = 1.0):
+    def decorator(fn):
+        @functools.wraps(fn)
+        async def wrapper(*args, **kwargs):
+            last = None
+            for attempt in range(times):
+                try:
+                    return await fn(*args, **kwargs)
+                except Exception as exc:
+                    last = exc
+                    await asyncio.sleep(delay * (2 ** attempt))   # exponential backoff
+            raise last
+        return wrapper
+    return decorator
+
+@retry(times=3, delay=0.5)
+async def embed(text: str) -&gt; list[float]: ...</code></pre></div>
+    <div class="note trap"><span class="tag">Don't stack retries</span><p>The official Anthropic SDK already retries 429s and 5xx with backoff (<code>max_retries=2</code> by default). Wrapping it in your own retry multiplies the delays. Write retries for <em>your</em> dependencies (Milvus, your own HTTP calls), not the LLM client.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 11 ───────────────────────── -->
+  <section id="s11">
+    <h2><span class="num">11</span>Context managers — the <code>with</code> statement</h2>
+    <div class="read"><p><code>with</code> guarantees cleanup even if an exception is raised. It is Python's answer to <code>try/finally</code>, and how you should open every file, lock, and connection.</p></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 380" style="min-width:880px" role="img"
+          aria-label="Lifecycle of with open data.txt as f. First __enter__ opens the file and returns f, which is bound by as f. Then the with body runs and uses f. If the body finishes normally, __exit__ closes the file and execution continues at the next line after the with block. If the body raises, __exit__ still closes the file, and then the exception is re-raised after cleanup. With contextlib's contextmanager decorator, the code before yield is __enter__, the yielded value is what as binds, and the finally block is __exit__.">
+          <defs><marker id="p1f7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="28" class="q-t">with open("data.txt") as f:</text><text x="250" y="28" class="q-s">four stages, and the exit always runs</text>
+          <!-- enter -->
+          <rect x="22" y="118" width="180" height="64" rx="32" class="k" stroke-width="1.4"/>
+          <text x="112" y="145" class="q-h" text-anchor="middle">__enter__</text><text x="112" y="166" class="q-s" text-anchor="middle">opens the file</text>
+          <line x1="202" y1="150" x2="266" y2="150" class="q-ar" marker-end="url(#p1f7a)"/>
+          <text x="234" y="140" class="q-s q-halo" text-anchor="middle">as f</text>
+          <!-- body (main) -->
+          <rect x="270" y="100" width="210" height="100" rx="50" class="c" stroke-width="2.2"/>
+          <text x="375" y="140" class="q-h" text-anchor="middle">with body</text><text x="375" y="160" class="q-s" text-anchor="middle">your code uses f</text><text x="375" y="177" class="q-s" text-anchor="middle">may raise</text>
+          <!-- body -> exit -->
+          <path d="M466,120 C520,94 556,104 600,128" class="q-ar" marker-end="url(#p1f7a)"/>
+          <text x="532" y="94" class="q-s q-halo" text-anchor="middle">finishes</text>
+          <path d="M466,180 C520,206 556,196 600,172" class="q-as qs-w" marker-end="url(#p1f7a)"/>
+          <text x="532" y="216" class="q-s q-halo qe-w" text-anchor="middle">raises</text>
+          <!-- exit -->
+          <rect x="604" y="118" width="170" height="64" rx="32" class="k" stroke-width="1.4"/>
+          <text x="689" y="145" class="q-h" text-anchor="middle">__exit__</text><text x="689" y="166" class="q-s" text-anchor="middle">f.close() — always</text>
+          <!-- ends -->
+          <rect x="820" y="44" width="158" height="56" rx="28" class="q-okb" stroke-width="1.6"/>
+          <text x="899" y="68" class="q-h qe-ok" text-anchor="middle">next line</text><text x="899" y="87" class="q-s" text-anchor="middle">after the block</text>
+          <rect x="820" y="200" width="158" height="56" rx="28" class="w" stroke-width="1.6"/>
+          <text x="899" y="224" class="q-h qe-w" text-anchor="middle">re-raised</text><text x="899" y="243" class="q-s" text-anchor="middle">after cleanup ran</text>
+          <path d="M760,130 C790,100 790,72 816,72" class="q-ar qs-ok" marker-end="url(#p1f7a)"/>
+          <text x="772" y="88" class="q-s q-halo" text-anchor="end">no error</text>
+          <path d="M760,170 C790,200 790,228 816,228" class="q-as qs-w" marker-end="url(#p1f7a)"/>
+          <text x="776" y="218" class="q-s q-halo" text-anchor="end">had error</text>
+          <!-- contextmanager band -->
+          <rect x="22" y="282" width="956" height="80" rx="12" class="g" stroke-width="1.1"/>
+          <text x="40" y="306" class="q-t">@contextmanager writes the same thing as one function</text>
+          <text x="40" y="330" class="q-c">code before yield</text><text x="190" y="330" class="q-s">= __enter__</text>
+          <text x="330" y="330" class="q-c">yield value</text><text x="430" y="330" class="q-s">= what "as" binds</text>
+          <text x="620" y="330" class="q-c">finally: block</text><text x="750" y="330" class="q-s">= __exit__</text>
+          <text x="40" y="350" class="q-s">FastAPI lifespan is the same shape for the whole app: startup before yield, shutdown after it</text>
+        </svg>
+      </div>
+      <figcaption><b>Both roads go through <code>__exit__</code>.</b> Whether the body finishes or raises, cleanup runs before control leaves the block — you can't forget to close the file.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Right</span><span>with</span></div>
+<pre><code class="py">with open("data.txt") as f:
+    data = f.read()
+# file closed here — even if read() raised</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Wrong</span><span>old tutorials</span></div>
+<pre><code class="py">try:
+    f = open("data.txt")
+    data = f.read()
+except FileNotFoundError:
+    data = ""
+finally:
+    f.close()   # NameError if open() raised: f never bound</code></pre></div>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p>JS has no everyday equivalent — you write <code>try/finally</code> by hand.</p></div>
+
+    <h3 id="s11-1">11.1 Multiple resources</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>two in one with</span></div>
+<pre><code class="py">with open("in.txt") as src, open("out.txt", "w") as dst:
+    dst.write(src.read())</code></pre></div>
+
+    <h3 id="s11-2">11.2 Async context managers</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>async with</span></div>
+<pre><code class="py">async with httpx.AsyncClient() as client:
+    r = await client.get(url)
+# connection pool closed here</code></pre></div>
+    <div class="note trap"><span class="tag">Trap</span><p>A new <code>httpx.AsyncClient()</code> per request throws away connection pooling and TLS session reuse. Create one at startup and close it at shutdown (section 30.2).</p></div>
+
+    <h3 id="s11-3">11.3 Writing one</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>contextlib</span></div>
+<pre><code class="py">from contextlib import contextmanager, asynccontextmanager
+import time
+
+@contextmanager
+def timer(label: str):
+    start = time.perf_counter()
+    try:
+        yield                     # the with-body runs here
+    finally:
+        print(f"{label}: {time.perf_counter() - start:.3f}s")
+
+with timer("retrieval"):
+    docs = retrieve(query)
+
+@asynccontextmanager
+async def milvus_client():
+    client = MilvusClient(uri=settings.milvus_uri, token=settings.milvus_token)
+    try:
+        yield client
+    finally:
+        client.close()
+
+async with milvus_client() as client:
+    client.search(...)</code></pre></div>
+
+    <h3 id="s11-4">11.4 FastAPI <code>lifespan</code> — startup and shutdown</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>a context manager around the whole app</span></div>
+<pre><code class="py">from contextlib import asynccontextmanager
+from fastapi import FastAPI
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # ── startup ──
+    app.state.http = httpx.AsyncClient(timeout=30.0)
+    warm_up_embedding_model()          # load BGE-M3 once, not per request
+    yield
+    # ── shutdown ──
+    await app.state.http.aclose()
+
+app = FastAPI(lifespan=lifespan)</code></pre></div>
+    <div class="read"><p>Loading a 2 GB embedding model inside a request handler adds ~10 s to that request and reloads it per worker on every call. Do it once, at startup.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 12 ───────────────────────── -->
+  <section id="s12">
+    <h2><span class="num">12</span>Modules, imports, and <code>__main__</code></h2>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>import forms</span></div>
+<pre><code class="py">import re, json, asyncio
+re.search(pattern, text)             # module prefix
+
+from fastapi import FastAPI, HTTPException
+from src.routers.agent import router as agent_router
+import numpy as np
+
+from .checker import GuardrailChecker      # same package
+from ..config.settings import settings     # parent package
+
+def recall(...):
+    from pymilvus import MilvusClient      # deferred: on first call</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>ES modules</span></div>
+<pre><code class="js">import * as re from "re";
+
+
+import { FastAPI, HTTPException } from "fastapi";
+import { router as agentRouter } from "./routers/agent";
+
+
+import { GuardrailChecker } from "./checker";
+import { settings } from "../config/settings";
+
+const { MilvusClient } = await import("pymilvus");</code></pre></div>
+    </div>
+    <div class="note js"><span class="tag">Key difference</span><p>Python has no <code>export</code>. Every top-level name in a module is importable. A leading underscore (<code>_helper</code>) means "internal" — enforced only by convention and by <code>from module import *</code>, which skips them.</p></div>
+
+    <h3 id="s12-1">12.1 Why deferred imports exist</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>two legitimate reasons</span></div>
+<pre><code class="py"># 1. Optional dependency — a vector-memory backend
+try:
+    from pymilvus import MilvusClient
+    client = MilvusClient(uri=settings.milvus_uri)
+    ...
+except Exception:
+    return []      # Milvus down or not installed → degrade gracefully
+
+# 2. Break a circular import
+def build_response():
+    from src.schemas.response import AgentResponse   # avoids a cycle at import time</code></pre></div>
+    <div class="read"><p>The cost: the first call pays the import time — seconds for something like <code>torch</code>. Prefer top-level imports otherwise.</p></div>
+
+    <h3 id="s12-2">12.2 Import time is execution time</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>module-level singleton</span></div>
+<pre><code class="py">_model_path = snapshot_download("BAAI/bge-m3")      # runs at import
+_model = BGEM3FlagModel(_model_path, use_fp16=True)</code></pre></div>
+    <div class="read"><p>Every top-level statement runs the first time the module is imported, so the model loads exactly once per process. It also makes importing that module slow — keep it off hot paths.</p></div>
+
+    <h3 id="s12-3">12.3 <code>if __name__ == "__main__"</code></h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>scripts/reindex.py</span></div>
+<pre><code class="py">def main():
+    ...
+
+if __name__ == "__main__":
+    main()</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>roughly</span></div>
+<pre><code class="js">if (require.main === module) {
+  main();
+}</code></pre></div>
+    </div>
+    <div class="read"><p><code>__name__</code> is <code>"__main__"</code> when the file runs directly (<code>python scripts/reindex.py</code>) and the dotted module name when imported — so importing it for its functions doesn't run the script.</p></div>
+  </section>
+
+  <!-- ───────────────────────── 13 ───────────────────────── -->
+  <section id="s13">
+    <h2><span class="num">13</span>Mutability, copying, and the classic traps</h2>
+    <div class="read"><p>Four traps account for a large share of real Python bugs. They all come from one fact: <strong>a variable is a name pointing at an object</strong>, and several names can point at the same one.</p></div>
+
+    <h3 id="s13-1">13.1 Mutable default arguments — the famous one</h3>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 330" style="min-width:880px" role="img"
+          aria-label="Left panel, the mutable default trap. When def add_message runs, once, it creates a single list for the default history. The call add_message a appends to that list, and the call add_message b appends to the same list, which ends up holding a and b. The fix is a None default and creating a new list inside the function. Right panel, late binding. Three lambdas built in a loop all read the same variable i when they are called, and by then i is 2, so they return 2, 2, 2. The fix is lambda i equals i, which binds the current value as a default and returns 0, 1, 2.">
+          <defs><marker id="p1f9a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- left panel -->
+          <rect x="22" y="16" width="470" height="300" rx="14" class="band"/>
+          <text x="40" y="42" class="q-t">Mutable default: one list for every call</text>
+          <text x="40" y="62" class="q-c">def add_message(msg, history=[]):</text>
+          <rect x="40" y="80" width="210" height="52" rx="10" class="k" stroke-width="1.3"/>
+          <text x="56" y="102" class="q-t">def runs once</text><text x="56" y="121" class="q-s">at definition, not per call</text>
+          <rect x="40" y="152" width="210" height="40" rx="20" class="c" stroke-width="1.2"/><text x="145" y="177" class="q-c" text-anchor="middle">add_message("a")</text>
+          <rect x="40" y="206" width="210" height="40" rx="20" class="c" stroke-width="1.2"/><text x="145" y="231" class="q-c" text-anchor="middle">add_message("b")</text>
+          <rect x="320" y="150" width="154" height="56" rx="12" class="w" stroke-width="2"/>
+          <text x="397" y="174" class="q-c" text-anchor="middle">["a", "b"]</text><text x="397" y="194" class="q-s" text-anchor="middle">the ONE list</text>
+          <path d="M250,106 C300,106 330,120 360,146" class="q-ar qs-k" marker-end="url(#p1f9a)"/><text x="300" y="98" class="q-s q-halo" text-anchor="middle">creates</text>
+          <line x1="250" y1="172" x2="316" y2="172" class="q-ar qs-w" marker-end="url(#p1f9a)"/><text x="284" y="164" class="q-s q-halo" text-anchor="middle">appends</text>
+          <path d="M250,226 C290,226 300,214 326,206" class="q-ar qs-w" marker-end="url(#p1f9a)"/><text x="300" y="240" class="q-s q-halo" text-anchor="middle">same list</text>
+          <rect x="40" y="262" width="434" height="40" rx="20" class="q-okb" stroke-width="1.2"/>
+          <text x="58" y="287" class="q-c">history=None → if history is None: history = []</text>
+          <!-- right panel -->
+          <rect x="508" y="16" width="470" height="300" rx="14" class="band"/>
+          <text x="526" y="42" class="q-t">Late binding: closures share the variable</text>
+          <text x="526" y="62" class="q-c">fns = [lambda: i for i in range(3)]</text>
+          <rect x="526" y="84" width="130" height="38" rx="19" class="c" stroke-width="1.2"/><text x="591" y="108" class="q-c" text-anchor="middle">fns[0]</text>
+          <rect x="526" y="136" width="130" height="38" rx="19" class="c" stroke-width="1.2"/><text x="591" y="160" class="q-c" text-anchor="middle">fns[1]</text>
+          <rect x="526" y="188" width="130" height="38" rx="19" class="c" stroke-width="1.2"/><text x="591" y="212" class="q-c" text-anchor="middle">fns[2]</text>
+          <rect x="790" y="124" width="170" height="60" rx="12" class="w" stroke-width="2"/>
+          <text x="875" y="150" class="q-c" text-anchor="middle">variable i = 2</text><text x="875" y="170" class="q-s" text-anchor="middle">read at call time</text>
+          <path d="M656,103 C720,103 740,130 786,144" class="q-ar qs-w" marker-end="url(#p1f9a)"/>
+          <line x1="656" y1="155" x2="786" y2="155" class="q-ar qs-w" marker-end="url(#p1f9a)"/><text x="720" y="147" class="q-s q-halo" text-anchor="middle">looks up i</text>
+          <path d="M656,207 C720,207 740,180 786,166" class="q-ar qs-w" marker-end="url(#p1f9a)"/>
+          <text x="875" y="214" class="q-c qe-w" text-anchor="middle">→ [2, 2, 2]</text>
+          <rect x="526" y="262" width="434" height="40" rx="20" class="q-okb" stroke-width="1.2"/>
+          <text x="544" y="287" class="q-c">lambda i=i: i → [0, 1, 2]</text><text x="760" y="287" class="q-s">value bound now</text>
+        </svg>
+      </div>
+      <figcaption><b>Both traps are one shared object.</b> A default value is created once and reused by every call; a closure captures the variable, not its value. In both fixes you make something new at the moment it's needed.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Broken</span><span>shared default</span></div>
+<pre><code class="py">def add_message(msg: str, history: list = []):
+    history.append(msg)
+    return history
+
+add_message("a")     # ["a"]
+add_message("b")     # ["a", "b"]  ← same list!</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Fixed</span><span>None sentinel</span></div>
+<pre><code class="py">def add_message(msg: str, history: list | None = None):
+    if history is None:
+        history = []
+    history.append(msg)
+    return history</code></pre></div>
+    </div>
+    <div class="read"><p>The default is evaluated <strong>once</strong>, when the function is defined. The same applies to <code>{}</code> and any mutable default (and to a <code>datetime.now()</code> default, which freezes the time). Pydantic gets this right for you with <code>Field(default_factory=list)</code>.</p></div>
+
+    <h3 id="s13-2">13.2 Assignment does not copy</h3>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 340" style="min-width:880px" role="img"
+          aria-label="Three panels. One: b equals a. Both names point to the same list, so b.append 4 changes a as well; a is b is True. Two: a shallow copy, copy_ equals messages.copy. Each name gets its own outer list, but both lists point to the same inner dict, so changing copy_ index 0 content is visible through messages. Three: a deep copy. Each outer list points to its own inner dict, so the two are fully independent, at the cost of copying everything.">
+          <defs><marker id="p1f8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- panel 1 -->
+          <rect x="22" y="16" width="306" height="308" rx="14" class="band"/>
+          <text x="40" y="42" class="q-t">1 · Assignment</text><text x="40" y="62" class="q-c">b = a</text>
+          <rect x="52" y="84" width="90" height="38" rx="19" class="c" stroke-width="1.2"/><text x="97" y="108" class="q-c" text-anchor="middle">a</text>
+          <rect x="208" y="84" width="90" height="38" rx="19" class="c" stroke-width="1.2"/><text x="253" y="108" class="q-c" text-anchor="middle">b</text>
+          <rect x="90" y="176" width="170" height="50" rx="10" class="w" stroke-width="2"/><text x="175" y="206" class="q-c" text-anchor="middle">[1, 2, 3, 4]</text>
+          <path d="M97,122 C97,150 130,156 140,172" class="q-ar" marker-end="url(#p1f8a)"/>
+          <path d="M253,122 C253,150 220,156 210,172" class="q-ar" marker-end="url(#p1f8a)"/>
+          <text x="175" y="152" class="q-s q-halo" text-anchor="middle">both point here</text>
+          <text x="40" y="262" class="q-s">b.append(4) changes a too</text>
+          <text x="40" y="284" class="q-c">a is b  → True</text>
+          <text x="40" y="306" class="q-s">same as JS objects and arrays</text>
+          <!-- panel 2 -->
+          <rect x="347" y="16" width="306" height="308" rx="14" class="band"/>
+          <text x="365" y="42" class="q-t">2 · Shallow copy</text><text x="365" y="62" class="q-c">copy_ = messages.copy()</text>
+          <rect x="365" y="84" width="110" height="38" rx="19" class="c" stroke-width="1.2"/><text x="420" y="108" class="q-c" text-anchor="middle">messages</text>
+          <rect x="525" y="84" width="110" height="38" rx="19" class="c" stroke-width="1.2"/><text x="580" y="108" class="q-c" text-anchor="middle">copy_</text>
+          <rect x="380" y="150" width="80" height="38" rx="8" class="d" stroke-width="1.2"/><text x="420" y="174" class="q-c" text-anchor="middle">[ • ]</text>
+          <rect x="540" y="150" width="80" height="38" rx="8" class="d" stroke-width="1.2"/><text x="580" y="174" class="q-c" text-anchor="middle">[ • ]</text>
+          <line x1="420" y1="122" x2="420" y2="146" class="q-ar" marker-end="url(#p1f8a)"/>
+          <line x1="580" y1="122" x2="580" y2="146" class="q-ar" marker-end="url(#p1f8a)"/>
+          <text x="500" y="140" class="q-s" text-anchor="middle">new lists</text>
+          <rect x="400" y="222" width="200" height="40" rx="10" class="w" stroke-width="2"/><text x="500" y="247" class="q-c" text-anchor="middle">{"content": "changed"}</text>
+          <path d="M420,188 C420,204 440,210 452,218" class="q-ar qs-w" marker-end="url(#p1f8a)"/>
+          <path d="M580,188 C580,204 560,210 548,218" class="q-ar qs-w" marker-end="url(#p1f8a)"/>
+          <text x="500" y="206" class="q-s q-halo" text-anchor="middle">shared dict</text>
+          <text x="365" y="284" class="q-c">copy_[0]["content"] = …</text>
+          <text x="365" y="306" class="q-s">messages sees the change</text>
+          <!-- panel 3 -->
+          <rect x="672" y="16" width="306" height="308" rx="14" class="band"/>
+          <text x="690" y="42" class="q-t">3 · Deep copy</text><text x="690" y="62" class="q-c">copy_ = copy.deepcopy(messages)</text>
+          <rect x="690" y="84" width="110" height="38" rx="19" class="c" stroke-width="1.2"/><text x="745" y="108" class="q-c" text-anchor="middle">messages</text>
+          <rect x="850" y="84" width="110" height="38" rx="19" class="c" stroke-width="1.2"/><text x="905" y="108" class="q-c" text-anchor="middle">copy_</text>
+          <rect x="705" y="150" width="80" height="38" rx="8" class="d" stroke-width="1.2"/><text x="745" y="174" class="q-c" text-anchor="middle">[ • ]</text>
+          <rect x="865" y="150" width="80" height="38" rx="8" class="d" stroke-width="1.2"/><text x="905" y="174" class="q-c" text-anchor="middle">[ • ]</text>
+          <line x1="745" y1="122" x2="745" y2="146" class="q-ar" marker-end="url(#p1f8a)"/>
+          <line x1="905" y1="122" x2="905" y2="146" class="q-ar" marker-end="url(#p1f8a)"/>
+          <rect x="690" y="222" width="120" height="40" rx="10" class="q-okb" stroke-width="1.3"/><text x="750" y="247" class="q-c" text-anchor="middle">{… "hi"}</text>
+          <rect x="840" y="222" width="120" height="40" rx="10" class="q-okb" stroke-width="1.3"/><text x="900" y="247" class="q-c" text-anchor="middle">{… "changed"}</text>
+          <line x1="745" y1="188" x2="745" y2="218" class="q-ar qs-ok" marker-end="url(#p1f8a)"/>
+          <line x1="905" y1="188" x2="905" y2="218" class="q-ar qs-ok" marker-end="url(#p1f8a)"/>
+          <text x="825" y="208" class="q-s" text-anchor="middle">own copies</text>
+          <text x="690" y="284" class="q-s">fully independent</text>
+          <text x="690" y="306" class="q-s">slow on big trees — use deliberately</text>
+        </svg>
+      </div>
+      <figcaption><b>A shallow copy duplicates one level.</b> <code>.copy()</code>, <code>[:]</code> and <code>list()</code> make a new outer list whose slots still point at the same inner objects; only <code>deepcopy</code> follows the arrows all the way down.</figcaption>
+    </figure>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>copying</span></div>
+<pre><code class="py">a = [1, 2, 3]
+b = a
+b.append(4)
+print(a)              # [1, 2, 3, 4] ← a changed too
+
+import copy
+b = a.copy()          # shallow — new list, SAME inner objects
+b = a[:]              # shallow, slice form
+b = list(a)           # shallow
+b = copy.deepcopy(a)  # deep — copies everything (slow)
+
+messages = [{"role": "user", "content": "hi"}]
+copy_ = messages.copy()
+copy_[0]["content"] = "changed"
+print(messages[0]["content"])     # "changed" — the inner dict was shared</code></pre></div>
+    <div class="read"><p>For conversation history you pass around and mutate, be deliberate: <code>agent_loop.py</code> builds a fresh <code>messages</code> list per request precisely to avoid cross-request contamination.</p></div>
+
+    <h3 id="s13-3">13.3 Late binding in closures</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Broken</span><span>captures the variable</span></div>
+<pre><code class="py">fns = [lambda: i for i in range(3)]
+[f() for f in fns]        # [2, 2, 2]</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Fixed</span><span>bind as a default</span></div>
+<pre><code class="py">fns = [lambda i=i: i for i in range(3)]
+[f() for f in fns]        # [0, 1, 2]</code></pre></div>
+    </div>
+    <div class="read"><p>The lambda captures the <em>variable</em> <code>i</code>, not its value at creation time (see the right panel of the figure in 13.1). You hit this when building a list of tool coroutines in a loop.</p></div>
+
+    <h3 id="s13-4">13.4 Modifying a collection while iterating it</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Broken</span><span>skips elements</span></div>
+<pre><code class="py">for m in messages:
+    if isinstance(m, ToolMessage):
+        messages.remove(m)   # undefined results</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Fixed</span><span>build a new list</span></div>
+<pre><code class="py"># what TokenBudget.trim_history does
+messages = [m for m in messages
+            if not isinstance(m, ToolMessage)]</code></pre></div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 14 ───────────────────────── -->
+  <section id="s14">
+    <h2><span class="num">14</span>Iterators, generators, and <code>yield</code></h2>
+
+    <h3 id="s14-1">14.1 Iterables vs iterators</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>what for does for you</span></div>
+<pre><code class="py">it = iter([1, 2, 3])
+next(it)      # 1
+next(it)      # 2
+next(it)      # 3
+next(it)      # StopIteration</code></pre></div>
+    <div class="read"><p>Anything you can <code>for</code> over is <em>iterable</em>; <code>iter()</code> gives an <em>iterator</em> that hands out values via <code>next()</code>. You rarely write this by hand, but it explains why a generator can be consumed only once.</p></div>
+
+    <h3 id="s14-2">14.2 Generator functions</h3>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 624" style="min-width:880px" role="img"
+          aria-label="Lane sequence between the caller, a for loop, and the generator count_up. Step one: calling count_up returns a generator object and the body does not run. Step two: next runs the body, which prints starting and stops at the first yield, handing back 1 and pausing. Step three: next resumes after the pause and the body yields 2. Step four: next yields 3. Step five: next resumes, the body falls off the end, StopIteration is raised and the for loop ends. The generator produces one value per request and keeps constant memory; once exhausted it stays empty.">
+          <defs><marker id="p1f10a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="118" y="16" width="164" height="48" rx="12" class="c" stroke-width="1.4"/><text x="200" y="38" class="q-t" text-anchor="middle">Caller</text><text x="200" y="55" class="q-s" text-anchor="middle">for n in gen</text>
+          <rect x="618" y="16" width="164" height="48" rx="12" class="x" stroke-width="1.4"/><text x="700" y="38" class="q-t" text-anchor="middle">count_up()</text><text x="700" y="55" class="q-s" text-anchor="middle">generator body</text>
+          <line x1="200" y1="64" x2="200" y2="536" class="q-life"/><line x1="700" y1="64" x2="700" y2="536" class="q-life"/>
+          <!-- 1 -->
+          <circle cx="214" cy="90" r="9" class="q-dot"/><text x="214" y="94" class="q-n" text-anchor="middle">1</text>
+          <text x="230" y="94" class="q-l">gen = count_up()</text>
+          <line x1="200" y1="106" x2="696" y2="106" class="q-ar" marker-end="url(#p1f10a)"/>
+          <text x="678" y="132" class="q-l q-halo" text-anchor="end">generator object · body has NOT run</text>
+          <line x1="696" y1="142" x2="204" y2="142" class="q-as" marker-end="url(#p1f10a)"/>
+          <!-- 2 -->
+          <circle cx="214" cy="172" r="9" class="q-dot"/><text x="214" y="176" class="q-n" text-anchor="middle">2</text>
+          <text x="230" y="176" class="q-l">next(gen) — the for loop calls it</text>
+          <line x1="200" y1="188" x2="696" y2="188" class="q-ar" marker-end="url(#p1f10a)"/>
+          <rect x="560" y="202" width="300" height="50" rx="10" class="x" stroke-width="1.2"/>
+          <text x="576" y="223" class="q-c">print("starting")</text><text x="576" y="242" class="q-s">runs only now, up to the first yield</text>
+          <text x="538" y="272" class="q-l q-halo" text-anchor="end">yield 1 · paused here</text>
+          <line x1="696" y1="282" x2="204" y2="282" class="q-as qs-x" marker-end="url(#p1f10a)"/>
+          <!-- 3 -->
+          <circle cx="214" cy="312" r="9" class="q-dot"/><text x="214" y="316" class="q-n" text-anchor="middle">3</text>
+          <text x="230" y="316" class="q-l">next(gen)</text>
+          <line x1="200" y1="328" x2="696" y2="328" class="q-ar" marker-end="url(#p1f10a)"/>
+          <text x="678" y="354" class="q-l q-halo" text-anchor="end">resumes after yield 1 → yield 2</text>
+          <line x1="696" y1="364" x2="204" y2="364" class="q-as qs-x" marker-end="url(#p1f10a)"/>
+          <!-- 4 -->
+          <circle cx="214" cy="394" r="9" class="q-dot"/><text x="214" y="398" class="q-n" text-anchor="middle">4</text>
+          <text x="230" y="398" class="q-l">next(gen)</text>
+          <line x1="200" y1="410" x2="696" y2="410" class="q-ar" marker-end="url(#p1f10a)"/>
+          <text x="678" y="436" class="q-l q-halo" text-anchor="end">yield 3</text>
+          <line x1="696" y1="446" x2="204" y2="446" class="q-as qs-x" marker-end="url(#p1f10a)"/>
+          <!-- 5 -->
+          <circle cx="214" cy="476" r="9" class="q-dot"/><text x="214" y="480" class="q-n" text-anchor="middle">5</text>
+          <text x="230" y="480" class="q-l">next(gen)</text>
+          <line x1="200" y1="492" x2="696" y2="492" class="q-ar" marker-end="url(#p1f10a)"/>
+          <text x="678" y="518" class="q-l q-halo qe-w" text-anchor="end">body ends → StopIteration · the for loop stops</text>
+          <line x1="696" y1="528" x2="204" y2="528" class="q-as qs-w" marker-end="url(#p1f10a)"/>
+          <!-- summary -->
+          <rect x="22" y="552" width="470" height="56" rx="10" class="q-okb" stroke-width="1.2"/>
+          <text x="40" y="575" class="q-t qe-ok">Lazy: one value per request</text>
+          <text x="40" y="595" class="q-s">constant memory · tokens can stream out as they come</text>
+          <rect x="508" y="552" width="470" height="56" rx="10" class="w" stroke-width="1.2"/>
+          <text x="526" y="575" class="q-t">Single-use</text>
+          <text x="526" y="595" class="q-s">after StopIteration it stays empty: a second list(gen) → []</text>
+        </svg>
+      </div>
+      <figcaption><b><code>yield</code> is a pause button.</b> Calling a generator function runs nothing; each <code>next()</code> runs the body to the next <code>yield</code> and freezes it there until the caller asks again.</figcaption>
+    </figure>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>def + yield</span></div>
+<pre><code class="py">def count_up():
+    print("starting")
+    yield 1
+    yield 2
+    yield 3
+
+gen = count_up()     # nothing printed yet
+for n in gen:
+    print(n)         # "starting", then 1, 2, 3</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>function*</span></div>
+<pre><code class="js">function* countUp() {
+  yield 1;
+  yield 2;
+  yield 3;
+}
+for (const n of countUp()) console.log(n);</code></pre></div>
+    </div>
+
+    <h3 id="s14-3">14.3 Why generators matter here</h3>
+    <div class="read"><p><strong>Memory.</strong> Reading a 500-page PDF chunk-by-chunk with a generator uses constant memory; a list of all chunks does not.</p></div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>chunked file reader</span></div>
+<pre><code class="py">def chunk_file(path: str, size: int = 1000):
+    with open(path) as f:
+        while chunk := f.read(size):
+            yield chunk</code></pre></div>
+    <div class="read"><p><strong>Streaming.</strong> An agent loop's <code>run()</code> is typically an <em>async generator</em>: it yields tokens as the model produces them, and the router wraps each in an SSE frame and pushes it to the browser immediately — no buffering.</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>async generator</span></div>
+<pre><code class="py">async def run(request: AgentRequest):
+    ...
+    async for chunk in planner.astream(messages):
+        content = chunk.content
+        if isinstance(content, str):
+            if content:
+                yield content
+        elif isinstance(content, list):
+            for block in content:
+                if (isinstance(block, dict)
+                        and block.get("type") == "text"):
+                    if text := block.get("text", ""):
+                        yield text</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>async function*</span></div>
+<pre><code class="js">async function* run(request: AgentRequest) {
+  for await (const chunk of planner.stream(messages)) {
+    yield chunk.content;
+  }
+}
+
+for await (const token of run(req)) {
+  /* ... */
+}</code></pre></div>
+    </div>
+    <div class="read"><p>Async generators get their own treatment in section 24 (Part 3).</p></div>
+
+    <h3 id="s14-4">14.4 Generators are single-use</h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>exhausted</span></div>
+<pre><code class="py">gen = (x * 2 for x in range(3))
+list(gen)     # [0, 2, 4]
+list(gen)     # []   ← exhausted</code></pre></div>
+    <div class="note trap"><span class="tag">Trap</span><p>Passing one generator to two consumers is a classic silent-empty-result bug. If you need the values twice, materialise with <code>list(gen)</code> first.</p></div>
+
+    <h3 id="s14-5">14.5 <code>itertools</code></h3>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>lazy helpers</span></div>
+<pre><code class="py">from itertools import islice, chain, groupby, batched
+
+islice(gen, 10)          # first 10 items of a generator, lazily
+chain(list_a, list_b)    # iterate several sequences as one
+batched(chunks, 32)      # 3.12+: tuples of 32 — perfect for batch embedding</code></pre></div>
+    <div class="read"><p>Embedding 1,000 chunks one at a time is far slower than in batches of 32 — see section 30.4.</p></div>
+
+    <div class="keys">
+      <div class="key"><b>Names point at objects</b>Assignment never copies; <code>.copy()</code> is one level deep; mutable defaults and closures share one object.</div>
+      <div class="key"><b>Pick the right container</b>Set for membership, tuple for fixed shapes and keys, dict for lookup, list as the default.</div>
+      <div class="key"><b>Empty is falsy</b><code>[]</code> and <code>{}</code> are falsy in Python but truthy in JS; use <code>is None</code> when 0 or empty is valid.</div>
+      <div class="key"><b>Decorators replace the function</b><code>@d</code> means <code>f = d(f)</code>; always add <code>@functools.wraps</code> or <code>@tool</code> loses the docstring.</div>
+      <div class="key"><b><code>with</code> always cleans up</b><code>__exit__</code> runs on success and on error — use it for files, clients, and the FastAPI lifespan.</div>
+      <div class="key"><b>Generators are lazy and single-use</b><code>yield</code> pauses; each <code>next()</code> resumes — the basis of token streaming.</div>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next part">
+    <a class="prev" href="part-0.html"><small>← Part 0</small>Setup and toolchain</a>
+    <a class="next" href="part-2.html"><small>Part 2 →</small>Typing and data modeling</a>
+  </nav>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

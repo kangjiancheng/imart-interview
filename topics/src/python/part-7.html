@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 7 · Building Agents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html">3 Async</a><a href="part-4.html">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html">6 Performance</a><a href="part-7.html" aria-current="page">7 Agents</a><a href="part-8.html">8 Reference</a><a href="part-9.html">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read">
+    <div class="eyebrow">Part 7 · Section 31</div>
+    <h1>Building agents</h1>
+    <p class="lede">Everything before this was general Python. This is the agent layer as the ecosystem actually builds it in 2026: you no longer hand-write the loop. SDK tool runners, MCP and typed frameworks replaced it, and your type hints and docstrings became the contract with the model.</p>
+    <div class="legend">
+      <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+      <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+      <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+      <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+    </div>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><ol>
+      <li><a href="#s31-1"><span class="n">31.1</span>The landscape: what to reach for</a></li>
+      <li><a href="#s31-2"><span class="n">31.2</span>A tool is a typed function with a docstring</a></li>
+      <li><a href="#s31-3"><span class="n">31.3</span>Don't hand-write the loop</a></li>
+      <li><a href="#s31-4"><span class="n">31.4</span>MCP: the tool integration standard</a></li>
+      <li><a href="#s31-5"><span class="n">31.5</span>Structured output instead of parsing</a></li>
+      <li><a href="#s31-6"><span class="n">31.6</span>Pydantic AI for typed, linear agents</a></li>
+      <li><a href="#s31-7"><span class="n">31.7</span>LangGraph for durable workflows</a></li>
+      <li><a href="#s31-8"><span class="n">31.8</span>Streaming</a></li>
+      <li><a href="#s31-9"><span class="n">31.9</span>Manage context deliberately</a></li>
+      <li><a href="#s31-10"><span class="n">31.10</span>Thinking and effort</a></li>
+      <li><a href="#s31-11"><span class="n">31.11</span>Checklist for adding a tool</a></li>
+      <li><a href="#s31-12"><span class="n">31.12</span>Hand-rolled loop → modern stack</a></li>
+    </ol></nav>
+  </div>
+
+  <section id="s31">
+    <h2><span class="num">31</span>Modern agent patterns</h2>
+    <div class="read">
+      <p>The headline change since 2024: <strong>you no longer hand-write the agent loop.</strong> Three things replaced it: the SDK tool runners, MCP for tool integration, and typed agent frameworks. A tutorial that has you write <code>while stop_reason == "tool_use":</code> by hand predates all three.</p>
+    </div>
+
+    <!-- ───────── 31.1 ───────── -->
+    <h3 id="s31-1">31.1 The landscape: what to reach for</h3>
+    <div class="read">
+      <p><strong>Start at the top and move down only when you must.</strong> Most "agent" projects are a single call plus a schema. An agent costs latency, tokens, non-determinism and debugging time, and that cost only pays off when the task is genuinely multi-step and hard to specify up front.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 618" style="min-width:880px" role="img"
+          aria-label="A decision ladder of seven questions, asked from the top down. If one call is enough to classify, extract or summarise, use messages.create. If you need guaranteed JSON, use messages.parse with Pydantic. For an agent with your own tools, use the SDK tool runner with beta_tool. For tools shared across apps or teams, write an MCP server. For a typed agent with a mostly linear flow, use Pydantic AI. For state, checkpoints and human approval, use LangGraph. If Anthropic should run the loop and host the sandbox, use Managed Agents. Cost and complexity grow as you go down. Before building any agent, ask four questions; any no means stay at a simpler tier.">
+          <defs><marker id="p7f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="60" y="44" class="q-s">Ask, top to bottom</text><text x="470" y="44" class="q-s">Reach for</text><text x="736" y="44" class="q-s">Why</text>
+          <!-- cost axis -->
+          <line x1="44" y1="62" x2="44" y2="522" class="q-ar qs-g" marker-end="url(#p7f1)"/>
+          <text x="30" y="292" class="q-s q-halo" text-anchor="middle" transform="rotate(-90 30 292)">more cost · latency · tokens · non-determinism</text>
+          <!-- row 0 -->
+          <rect x="60" y="60" width="330" height="46" rx="10" class="q-card"/><text x="76" y="88" class="q-l">One call: classify, extract, summarise?</text>
+          <text x="428" y="75" class="q-s" text-anchor="middle">yes</text><line x1="390" y1="83" x2="466" y2="83" class="q-ar" marker-end="url(#p7f1)"/>
+          <rect x="470" y="60" width="246" height="46" rx="10" class="m" stroke-width="1.3"/><text x="486" y="88" class="q-c">messages.create</text>
+          <text x="736" y="88" class="q-s">No agent needed. Don't over-build.</text>
+          <line x1="225" y1="106" x2="225" y2="126" class="q-ar" marker-end="url(#p7f1)"/><text x="235" y="121" class="q-s">no</text>
+          <!-- row 1 -->
+          <rect x="60" y="130" width="330" height="46" rx="10" class="q-card"/><text x="76" y="158" class="q-l">Need guaranteed JSON back?</text>
+          <text x="428" y="145" class="q-s" text-anchor="middle">yes</text><line x1="390" y1="153" x2="466" y2="153" class="q-ar" marker-end="url(#p7f1)"/>
+          <rect x="470" y="130" width="246" height="46" rx="10" class="m" stroke-width="1.3"/><text x="486" y="158" class="q-c">messages.parse + Pydantic</text>
+          <text x="736" y="158" class="q-s">Schema-enforced; no parsing code</text>
+          <line x1="225" y1="176" x2="225" y2="196" class="q-ar" marker-end="url(#p7f1)"/><text x="235" y="191" class="q-s">no</text>
+          <!-- row 2 -->
+          <rect x="60" y="200" width="330" height="46" rx="10" class="q-card"/><text x="76" y="228" class="q-l">An agent with your own tools?</text>
+          <text x="428" y="215" class="q-s" text-anchor="middle">yes</text><line x1="390" y1="223" x2="466" y2="223" class="q-ar" marker-end="url(#p7f1)"/>
+          <rect x="470" y="200" width="246" height="46" rx="10" class="k" stroke-width="2.2"/><text x="486" y="228" class="q-c">Tool Runner · @beta_tool</text>
+          <text x="736" y="228" class="q-s">The loop is written for you</text>
+          <line x1="225" y1="246" x2="225" y2="266" class="q-ar" marker-end="url(#p7f1)"/><text x="235" y="261" class="q-s">no</text>
+          <!-- row 3 -->
+          <rect x="60" y="270" width="330" height="46" rx="10" class="q-card"/><text x="76" y="298" class="q-l">Tools shared across apps or teams?</text>
+          <text x="428" y="285" class="q-s" text-anchor="middle">yes</text><line x1="390" y1="293" x2="466" y2="293" class="q-ar" marker-end="url(#p7f1)"/>
+          <rect x="470" y="270" width="246" height="46" rx="10" class="x" stroke-width="1.3"/><text x="486" y="298" class="q-t">MCP server</text>
+          <text x="736" y="298" class="q-s">Write once, use from any client</text>
+          <line x1="225" y1="316" x2="225" y2="336" class="q-ar" marker-end="url(#p7f1)"/><text x="235" y="331" class="q-s">no</text>
+          <!-- row 4 -->
+          <rect x="60" y="340" width="330" height="46" rx="10" class="q-card"/><text x="76" y="368" class="q-l">Typed agent, mostly linear flow?</text>
+          <text x="428" y="355" class="q-s" text-anchor="middle">yes</text><line x1="390" y1="363" x2="466" y2="363" class="q-ar" marker-end="url(#p7f1)"/>
+          <rect x="470" y="340" width="246" height="46" rx="10" class="k" stroke-width="1.3"/><text x="486" y="368" class="q-t">Pydantic AI</text>
+          <text x="736" y="368" class="q-s">Least code, validation built in</text>
+          <line x1="225" y1="386" x2="225" y2="406" class="q-ar" marker-end="url(#p7f1)"/><text x="235" y="401" class="q-s">no</text>
+          <!-- row 5 -->
+          <rect x="60" y="410" width="330" height="46" rx="10" class="q-card"/><text x="76" y="438" class="q-l">State, checkpoints, human approval?</text>
+          <text x="428" y="425" class="q-s" text-anchor="middle">yes</text><line x1="390" y1="433" x2="466" y2="433" class="q-ar" marker-end="url(#p7f1)"/>
+          <rect x="470" y="410" width="246" height="46" rx="10" class="k" stroke-width="1.3"/><text x="486" y="438" class="q-t">LangGraph</text>
+          <text x="736" y="438" class="q-s">Durable execution, audit, rollback</text>
+          <line x1="225" y1="456" x2="225" y2="476" class="q-ar" marker-end="url(#p7f1)"/><text x="235" y="471" class="q-s">no</text>
+          <!-- row 6 -->
+          <rect x="60" y="480" width="330" height="46" rx="10" class="q-card"/><text x="76" y="508" class="q-l">Anthropic should host loop + sandbox?</text>
+          <text x="428" y="495" class="q-s" text-anchor="middle">yes</text><line x1="390" y1="503" x2="466" y2="503" class="q-ar" marker-end="url(#p7f1)"/>
+          <rect x="470" y="480" width="246" height="46" rx="10" class="g" stroke-width="1.3"/><text x="486" y="508" class="q-t">Managed Agents</text>
+          <text x="736" y="508" class="q-s">No infra, versioned configs, schedules</text>
+          <!-- four questions band -->
+          <rect x="22" y="546" width="958" height="56" rx="10" class="w" stroke-width="1.1"/>
+          <text x="40" y="568" class="q-t">Four questions before you build any agent</text>
+          <text x="40" y="589" class="q-s">hard to specify up front? · worth the cost and latency? · is the model good at it? · can errors be caught and recovered? → any "no": stay higher</text>
+        </svg>
+      </div>
+      <figcaption><b>Each step down buys capability and costs complexity.</b> The violet tool runner (thick border) is where most real agents land; the top two rows are not agents at all, and they are often the right answer.</figcaption>
+    </figure>
+
+    <div class="tbl"><table><thead><tr><th>You need</th><th>Use</th><th>Why</th></tr></thead><tbody>
+      <tr><td>One call: classify, extract, summarise</td><td>Anthropic SDK <code>messages.create</code></td><td>No agent needed. Don't over-build.</td></tr>
+      <tr><td>Guaranteed JSON back</td><td><code>messages.parse</code> + Pydantic</td><td>Schema-enforced; no parsing code</td></tr>
+      <tr><td>An agent with your own tools</td><td>SDK Tool Runner (<code>@beta_tool</code>)</td><td>The loop is written for you</td></tr>
+      <tr><td>Tools shared across apps/teams/vendors</td><td>MCP server</td><td>The industry standard; write once, use anywhere</td></tr>
+      <tr><td>Type-safe agent, mostly linear flow</td><td>Pydantic AI</td><td>Least code, validation built in</td></tr>
+      <tr><td>Stateful graph, checkpointing, human-in-loop</td><td>LangGraph</td><td>Durable execution, audit trails, rollback</td></tr>
+      <tr><td>Anthropic runs the loop <em>and</em> hosts the sandbox</td><td>Managed Agents</td><td>No infra, persisted + versioned configs, scheduling</td></tr>
+    </tbody></table></div>
+
+    <!-- ───────── 31.2 ───────── -->
+    <h3 id="s31-2">31.2 Pattern: a tool is a typed function with a docstring</h3>
+    <div class="read">
+      <p>This is the one idea every framework shares. You write a normal Python function; the framework reads its <strong>name</strong>, <strong>type hints</strong> and <strong>docstring</strong> and generates the JSON schema the model sees. That is why <a href="part-2.html#s15">type hints</a> and <a href="part-2.html#s18">docstrings</a> are not stylistic advice in agent code: <strong>they are the API contract with the model.</strong></p>
+    </div>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>@beta_tool reads the signature</span></div>
+<pre><code class="py">from anthropic import beta_tool
+
+@beta_tool
+def get_weather(location: str, unit: str = "celsius") -&gt; str:
+    """Get the current weather for a location.
+
+    Args:
+        location: City and state, e.g. "San Francisco, CA".
+        unit: Either "celsius" or "fahrenheit".
+    """
+    return f"18°{unit[0].upper()} and clear in {location}"</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>the same contract, spelled in Zod</span></div>
+<pre><code class="js">// In TS the types vanish at runtime, so you write the
+// schema as a value (Zod) and the description by hand.
+const GetWeather = z.object({
+  location: z.string()
+    .describe('City and state, e.g. "San Francisco, CA"'),
+  unit: z.enum(["celsius", "fahrenheit"]).default("celsius"),
+});
+// Python keeps hints + docstring at runtime,
+// so the decorator can build this schema for you.</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 462" style="min-width:880px" role="img"
+          aria-label="How each piece of a Python function becomes part of the JSON schema Claude sees. The function name becomes the name field. The docstring becomes the description, which is how the model decides to call the tool. The hint location colon str becomes a string property. unit with a default of celsius becomes an optional property. A parameter with no default lands in the required list. The whole schema is sent to Claude in the tools list. The same function can be registered with beta_tool, mcp.tool or agent.tool.">
+          <defs><marker id="p7f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="30" class="q-t">Your Python function</text><text x="400" y="30" class="q-t">JSON schema the model sees</text><text x="830" y="30" class="q-t">Claude</text>
+          <!-- row 0 -->
+          <rect x="22" y="48" width="240" height="48" rx="10" class="c" stroke-width="1.3"/><text x="38" y="69" class="q-c">get_weather</text><text x="38" y="87" class="q-s">function name</text>
+          <text x="329" y="64" class="q-s" text-anchor="middle">same text</text><line x1="262" y1="72" x2="396" y2="72" class="q-ar" marker-end="url(#p7f2)"/>
+          <rect x="400" y="48" width="320" height="48" rx="10" class="d" stroke-width="1.3"/><text x="416" y="69" class="q-c">"name": "get_weather"</text><text x="416" y="87" class="q-s">the tool's id</text>
+          <!-- row 1 -->
+          <rect x="22" y="110" width="240" height="48" rx="10" class="c" stroke-width="1.3"/><text x="38" y="131" class="q-c">"""Get the current…"""</text><text x="38" y="149" class="q-s">docstring</text>
+          <text x="329" y="126" class="q-s" text-anchor="middle">same text</text><line x1="262" y1="134" x2="396" y2="134" class="q-ar" marker-end="url(#p7f2)"/>
+          <rect x="400" y="110" width="320" height="48" rx="10" class="d" stroke-width="2.2"/><text x="416" y="131" class="q-c">"description": "Get the current…"</text><text x="416" y="149" class="q-s">how the model decides to call it</text>
+          <!-- row 2 -->
+          <rect x="22" y="172" width="240" height="48" rx="10" class="c" stroke-width="1.3"/><text x="38" y="193" class="q-c">location: str</text><text x="38" y="211" class="q-s">type hint</text>
+          <text x="329" y="188" class="q-s" text-anchor="middle">str → string</text><line x1="262" y1="196" x2="396" y2="196" class="q-ar" marker-end="url(#p7f2)"/>
+          <rect x="400" y="172" width="320" height="48" rx="10" class="d" stroke-width="1.3"/><text x="416" y="193" class="q-c">"location": {"type": "string"}</text><text x="416" y="211" class="q-s">a typed property</text>
+          <!-- row 3 -->
+          <rect x="22" y="234" width="240" height="48" rx="10" class="c" stroke-width="1.3"/><text x="38" y="255" class="q-c">unit: str = "celsius"</text><text x="38" y="273" class="q-s">hint with a default</text>
+          <text x="329" y="250" class="q-s" text-anchor="middle">default → optional</text><line x1="262" y1="258" x2="396" y2="258" class="q-ar" marker-end="url(#p7f2)"/>
+          <rect x="400" y="234" width="320" height="48" rx="10" class="d" stroke-width="1.3"/><text x="416" y="255" class="q-c">"unit": {"default": "celsius"}</text><text x="416" y="273" class="q-s">optional, not in required</text>
+          <!-- row 4 -->
+          <rect x="22" y="296" width="240" height="48" rx="10" class="c" stroke-width="1.3"/><text x="38" y="317" class="q-c">location (no default)</text><text x="38" y="335" class="q-s">no default value</text>
+          <text x="329" y="312" class="q-s" text-anchor="middle">no default</text><line x1="262" y1="320" x2="396" y2="320" class="q-ar" marker-end="url(#p7f2)"/>
+          <rect x="400" y="296" width="320" height="48" rx="10" class="d" stroke-width="1.3"/><text x="416" y="317" class="q-c">"required": ["location"]</text><text x="416" y="335" class="q-s">the model must supply it</text>
+          <!-- bracket into Claude -->
+          <line x1="720" y1="72" x2="750" y2="72" class="q-ar"/><line x1="720" y1="134" x2="750" y2="134" class="q-ar"/><line x1="720" y1="196" x2="750" y2="196" class="q-ar"/>
+          <line x1="720" y1="258" x2="750" y2="258" class="q-ar"/><line x1="720" y1="320" x2="750" y2="320" class="q-ar"/>
+          <line x1="750" y1="72" x2="750" y2="320" class="q-ar"/>
+          <text x="788" y="186" class="q-cs" text-anchor="middle">tools=[…]</text>
+          <line x1="750" y1="196" x2="826" y2="196" class="q-ar qs-m" marker-end="url(#p7f2)"/>
+          <rect x="830" y="130" width="148" height="132" rx="12" class="m" stroke-width="1.4"/>
+          <text x="904" y="172" class="q-h" text-anchor="middle">Claude</text>
+          <text x="904" y="196" class="q-s" text-anchor="middle">reads the description</text><text x="904" y="213" class="q-s" text-anchor="middle">to decide when</text><text x="904" y="230" class="q-s" text-anchor="middle">to call the tool</text>
+          <!-- band -->
+          <rect x="22" y="366" width="956" height="72" rx="12" class="k" stroke-width="1.3"/>
+          <text x="40" y="392" class="q-t">Same function, three registrations, one contract</text>
+          <text x="40" y="416" class="q-c">@beta_tool (Anthropic SDK)  ·  @mcp.tool() (MCP server)  ·  @agent.tool (Pydantic AI)</text>
+        </svg>
+      </div>
+      <figcaption><b>The docstring is the routing logic.</b> Everything on the left is ordinary Python; the decorator turns it into the schema on the right, and the description row (thick border) is what decides whether the model calls your tool at all.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>MCP server registration</span></div>
+<pre><code class="py">from mcp.server import MCPServer
+
+mcp = MCPServer("weather")
+
+@mcp.tool()
+async def get_weather(location: str,
+                      unit: str = "celsius") -&gt; str:
+    """Get the current weather for a location. ..."""</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>Pydantic AI registration</span></div>
+<pre><code class="py">@agent.tool
+async def get_weather(ctx: RunContext[Deps],
+                      location: str) -&gt; str:
+    """Get the current weather for a location. ..."""</code></pre></div>
+    </div>
+
+    <div class="read">
+      <p><strong>Writing descriptions that route correctly</strong> is prompt engineering, and it is where most tool bugs actually live:</p>
+      <ul>
+        <li>Be prescriptive about <strong>when</strong> to call, not just what it does. <em>"Call this when the user asks about current prices or recent events"</em> beats <em>"Searches the web."</em></li>
+        <li>Write three or more sentences. <strong>Under-description is a more common failure than over-description.</strong></li>
+        <li>Say when <strong>not</strong> to use it; that is what prevents over-triggering.</li>
+        <li>Describe every parameter: units, formats, constraints.</li>
+      </ul>
+    </div>
+    <div class="note legacy"><span class="tag">Legacy · don't shout</span><p><code>CRITICAL: You MUST use this tool</code> was needed for 2023-era models and now causes over-triggering. Plain <code>Use this tool when…</code> is correct.</p></div>
+
+    <!-- ───────── 31.3 ───────── -->
+    <h3 id="s31-3">31.3 Pattern: don't hand-write the loop, use the tool runner</h3>
+    <div class="read">
+      <p>The old shape is on the left: recognise it, but don't write it. The runner on the right does the call → execute → feed back → repeat cycle for you. Use <code>@beta_async_tool</code> with <code>async def</code> for async tools.</p>
+    </div>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Legacy</span><span>the manual loop</span></div>
+<pre><code class="py"># Only when you need control the runner doesn't expose
+while True:
+    response = client.messages.create(
+        model=MODEL, tools=tools,
+        messages=messages, max_tokens=16000)
+    if response.stop_reason == "end_turn":
+        break
+    messages.append({"role": "assistant",
+                     "content": response.content})
+    results = [
+        {"type": "tool_result", "tool_use_id": b.id,
+         "content": execute(b.name, b.input)}
+        for b in response.content if b.type == "tool_use"
+    ]
+    # ALL results in ONE message
+    messages.append({"role": "user", "content": results})</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Modern</span><span>the tool runner</span></div>
+<pre><code class="py">import anthropic
+from anthropic import beta_tool
+
+client = anthropic.Anthropic()
+
+@beta_tool
+def get_weather(location: str) -&gt; str:
+    """Get the current weather for a location.
+    Use when the user asks about conditions,
+    temperature, or forecasts for a named place."""
+    return f"18°C and clear in {location}"
+
+runner = client.beta.messages.tool_runner(
+    model="claude-opus-5",
+    max_tokens=16000,
+    tools=[get_weather],
+    messages=[{"role": "user",
+               "content": "What's the weather in Paris?"}],
+)
+
+# runs tools, feeds results back, stops when done
+for message in runner:
+    print(message)</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 748" style="min-width:880px" role="img"
+          aria-label="The agent loop as a lane sequence across the user, your app, the tool runner, Claude and the get_weather tool. The user asks about the weather in Paris. Your app starts tool_runner with the tools and messages. Inside the loop, the runner calls messages.create with the tool schema; Claude replies with stop_reason tool_use and a tool_use block. The runner yields that assistant message to your app before running tools, so you can approve, log or stop. The runner calls get_weather for Paris and gets back 18 degrees and clear. It sends all tool results back in one message; Claude replies with stop_reason end_turn and text. The loop ends, the runner yields the final message, and the app answers the user. The runner owns steps 3 to 6; a manual loop means writing them yourself.">
+          <defs><marker id="p7f3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- loop region -->
+          <rect x="402" y="176" width="580" height="330" rx="12" class="band"/>
+          <!-- lanes -->
+          <rect x="18" y="16" width="164" height="48" rx="12" class="u" stroke-width="1.4"/><text x="100" y="38" class="q-t" text-anchor="middle">User</text><text x="100" y="55" class="q-s" text-anchor="middle">asks in a chat UI</text>
+          <rect x="218" y="16" width="164" height="48" rx="12" class="c" stroke-width="1.4"/><text x="300" y="38" class="q-t" text-anchor="middle">Your app</text><text x="300" y="55" class="q-s" text-anchor="middle">FastAPI handler</text>
+          <rect x="418" y="16" width="164" height="48" rx="12" class="k" stroke-width="1.4"/><text x="500" y="38" class="q-t" text-anchor="middle">Tool runner</text><text x="500" y="55" class="q-s" text-anchor="middle">SDK, runs the loop</text>
+          <rect x="618" y="16" width="164" height="48" rx="12" class="m" stroke-width="1.4"/><text x="700" y="38" class="q-t" text-anchor="middle">Claude</text><text x="700" y="55" class="q-s" text-anchor="middle">the model</text>
+          <rect x="818" y="16" width="164" height="48" rx="12" class="x" stroke-width="1.4"/><text x="900" y="38" class="q-t" text-anchor="middle">get_weather</text><text x="900" y="55" class="q-s" text-anchor="middle">your @beta_tool</text>
+          <line x1="100" y1="64" x2="100" y2="596" class="q-life"/><line x1="300" y1="64" x2="300" y2="596" class="q-life"/><line x1="500" y1="64" x2="500" y2="596" class="q-life"/><line x1="700" y1="64" x2="700" y2="596" class="q-life"/><line x1="900" y1="64" x2="900" y2="596" class="q-life"/>
+          <text x="966" y="198" class="q-s" text-anchor="end">loop · repeats while stop_reason == "tool_use"</text>
+          <!-- 1 -->
+          <circle cx="114" cy="100" r="9" class="qd-u"/><text x="114" y="104" class="q-n" text-anchor="middle">1</text>
+          <text x="130" y="104" class="q-l">"Weather in Paris?"</text>
+          <line x1="100" y1="116" x2="296" y2="116" class="q-ar qs-u" marker-end="url(#p7f3)"/>
+          <!-- 2 -->
+          <circle cx="314" cy="142" r="9" class="q-dot"/><text x="314" y="146" class="q-n" text-anchor="middle">2</text>
+          <text x="330" y="146" class="q-l q-halo">tool_runner(tools, messages)</text>
+          <line x1="300" y1="158" x2="496" y2="158" class="q-ar" marker-end="url(#p7f3)"/>
+          <!-- 3 -->
+          <circle cx="514" cy="222" r="9" class="qd-k"/><text x="514" y="226" class="q-n" text-anchor="middle">3</text>
+          <text x="530" y="226" class="q-l">messages.create(tools=[schema])</text>
+          <line x1="500" y1="238" x2="696" y2="238" class="q-ar qs-m" marker-end="url(#p7f3)"/>
+          <text x="674" y="264" class="q-l q-halo" text-anchor="end">stop_reason: "tool_use" + tool_use {id, input}</text>
+          <line x1="696" y1="274" x2="504" y2="274" class="q-as qs-m" marker-end="url(#p7f3)"/>
+          <!-- 4 -->
+          <circle cx="482" cy="300" r="9" class="qd-k"/><text x="482" y="304" class="q-n" text-anchor="middle">4</text>
+          <text x="466" y="304" class="q-l q-halo" text-anchor="end">yields the assistant message</text>
+          <line x1="496" y1="316" x2="304" y2="316" class="q-as" marker-end="url(#p7f3)"/>
+          <text x="466" y="336" class="q-s q-halo" text-anchor="end">before tools run: approve, log, stop</text>
+          <!-- 5 -->
+          <circle cx="514" cy="362" r="9" class="qd-k"/><text x="514" y="366" class="q-n" text-anchor="middle">5</text>
+          <text x="530" y="366" class="q-l q-halo">get_weather(location="Paris")</text>
+          <line x1="500" y1="378" x2="896" y2="378" class="q-ar qs-x" marker-end="url(#p7f3)"/>
+          <text x="874" y="404" class="q-l q-halo" text-anchor="end">"18°C and clear in Paris"</text>
+          <line x1="896" y1="414" x2="504" y2="414" class="q-as qs-x" marker-end="url(#p7f3)"/>
+          <!-- 6 -->
+          <circle cx="514" cy="440" r="9" class="qd-k"/><text x="514" y="444" class="q-n" text-anchor="middle">6</text>
+          <text x="530" y="444" class="q-l q-halo">tool_result {tool_use_id}, all in one message</text>
+          <line x1="500" y1="456" x2="696" y2="456" class="q-ar qs-m" marker-end="url(#p7f3)"/>
+          <text x="674" y="482" class="q-l q-halo" text-anchor="end">stop_reason: "end_turn" + text</text>
+          <line x1="696" y1="492" x2="504" y2="492" class="q-as qs-m" marker-end="url(#p7f3)"/>
+          <!-- 7 -->
+          <circle cx="482" cy="530" r="9" class="qd-k"/><text x="482" y="534" class="q-n" text-anchor="middle">7</text>
+          <text x="466" y="534" class="q-l q-halo" text-anchor="end">final message</text>
+          <line x1="496" y1="546" x2="304" y2="546" class="q-as" marker-end="url(#p7f3)"/>
+          <!-- 8 -->
+          <circle cx="282" cy="572" r="9" class="qd-u"/><text x="282" y="576" class="q-n" text-anchor="middle">8</text>
+          <text x="266" y="576" class="q-l q-halo" text-anchor="end">answer</text>
+          <line x1="296" y1="588" x2="104" y2="588" class="q-as qs-u" marker-end="url(#p7f3)"/>
+          <!-- rule band -->
+          <rect x="22" y="608" width="958" height="52" rx="10" class="k" stroke-width="1.1"/>
+          <text x="40" y="630" class="q-t">The runner owns steps 3–6 · a manual loop means writing them yourself</text>
+          <text x="40" y="650" class="q-s">append assistant content → run every tool_use → append ALL tool_results in one user message → call again until "end_turn"</text>
+          <!-- summary -->
+          <rect x="22" y="676" width="470" height="54" rx="10" class="q-okb" stroke-width="1.2"/>
+          <text x="40" y="698" class="q-t qe-ok">Use the runner by default</text>
+          <text x="40" y="717" class="q-s">approval gates, error interception, retries and streaming all still work</text>
+          <rect x="510" y="676" width="470" height="54" rx="10" class="g" stroke-width="1.2"/>
+          <text x="528" y="698" class="q-t">Hand-write the loop only for</text>
+          <text x="528" y="717" class="q-s">a custom transport · a request shape the SDK can't build · no beta</text>
+        </svg>
+      </div>
+      <figcaption><b>The grey panel is the loop you no longer write.</b> Step 4 is the escape hatch: the runner hands you each assistant message before any tool runs, so "I need control" is rarely a reason to drop back to the manual loop.</figcaption>
+    </figure>
+
+    <div class="read">
+      <p><strong>Three loop rules that bite whichever approach you use:</strong></p>
+      <ol>
+        <li><strong>Return every <code>tool_result</code>, in one message.</strong> The API rejects a <code>tool_use</code> block with no matching result. Splitting results across several messages silently teaches the model to stop making parallel calls.</li>
+        <li><strong>Run parallel tool calls concurrently.</strong> One assistant message can hold several independent <code>tool_use</code> blocks. <code>asyncio.gather</code> them (<a href="part-3.html#s21">section 21.1</a>): three 800 ms tools go from 2.4 s to 800 ms.</li>
+        <li><strong>A tool error is data, not an exception.</strong> Return <code>"is_error": True</code> and let the model adapt. Raising aborts a recoverable request.</li>
+      </ol>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 382" style="min-width:880px" role="img"
+          aria-label="Parallel tool calls. One assistant message holds three tool_use blocks: a for get_weather, b for search and c for query_db. They are dispatched together with asyncio.gather, so all three run at once and the total is about 800 milliseconds instead of 2.4 seconds. query_db raises, but the exception is caught. The results are paired by tool_use_id into one user message: tool_result a, tool_result b, and tool_result c marked is_error. A tool error is data, not an exception; sanitise the message first.">
+          <defs><marker id="p7f4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="20" width="250" height="250" rx="14" class="band"/>
+          <rect x="330" y="20" width="340" height="250" rx="14" class="band"/>
+          <rect x="728" y="20" width="250" height="250" rx="14" class="band"/>
+          <text x="38" y="46" class="q-t">1 · one assistant message</text>
+          <text x="346" y="46" class="q-t">2 · asyncio.gather</text><text x="482" y="46" class="q-s">all start at once</text>
+          <text x="744" y="46" class="q-t">3 · ONE user message</text>
+          <!-- A -->
+          <rect x="38" y="68" width="218" height="44" rx="10" class="m" stroke-width="1.3"/><text x="54" y="95" class="q-c">tool_use a · get_weather</text>
+          <rect x="38" y="128" width="218" height="44" rx="10" class="m" stroke-width="1.3"/><text x="54" y="155" class="q-c">tool_use b · search</text>
+          <rect x="38" y="188" width="218" height="44" rx="10" class="m" stroke-width="1.3"/><text x="54" y="215" class="q-c">tool_use c · query_db</text>
+          <!-- B -->
+          <rect x="346" y="68" width="300" height="44" rx="10" class="x" stroke-width="1.3"/><text x="362" y="95" class="q-c">get_weather · 800 ms</text>
+          <rect x="346" y="128" width="300" height="44" rx="10" class="x" stroke-width="1.3"/><text x="362" y="155" class="q-c">search · 800 ms</text>
+          <rect x="346" y="188" width="300" height="44" rx="10" class="w" stroke-width="1.3"/><text x="362" y="215" class="q-c">query_db raises → caught</text>
+          <text x="346" y="256" class="q-s">total ≈ 800 ms, not 3 × 800 ms = 2.4 s</text>
+          <!-- C -->
+          <rect x="744" y="68" width="218" height="44" rx="10" class="q-okb" stroke-width="1.3"/><text x="760" y="95" class="q-c">tool_result a</text>
+          <rect x="744" y="128" width="218" height="44" rx="10" class="q-okb" stroke-width="1.3"/><text x="760" y="155" class="q-c">tool_result b</text>
+          <rect x="744" y="188" width="218" height="44" rx="10" class="w" stroke-width="1.3"/><text x="760" y="215" class="q-c">tool_result c · is_error</text>
+          <!-- arrows between panels -->
+          <text x="301" y="141" class="q-s" text-anchor="middle">dispatch</text>
+          <line x1="272" y1="150" x2="326" y2="150" class="q-ar qs-x" marker-end="url(#p7f4)"/>
+          <text x="699" y="141" class="q-s" text-anchor="middle">pair by id</text>
+          <line x1="670" y1="150" x2="724" y2="150" class="q-ar qs-ok" marker-end="url(#p7f4)"/>
+          <!-- rule band -->
+          <rect x="22" y="290" width="958" height="70" rx="10" class="w" stroke-width="1.1"/>
+          <text x="40" y="316" class="q-t">A tool error is data, not an exception</text>
+          <text x="40" y="340" class="q-s">return is_error: True and let the model adapt · sanitise first: a database driver's str(e) can contain a connection string</text>
+        </svg>
+      </div>
+      <figcaption><b>Concurrent and always paired.</b> Every <code>tool_use</code> gets exactly one <code>tool_result</code>, the failed one included, and all of them travel back in a single user message.</figcaption>
+    </figure>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>run_tools: concurrent + always paired</span></div>
+<pre><code class="py">async def run_tools(blocks) -&gt; list[dict]:
+    async def one(b):
+        try:
+            return {"type": "tool_result", "tool_use_id": b.id,
+                    "content": str(await dispatch(b.name, b.input))}
+        except Exception as e:
+            log.exception("tool %s failed", b.name)
+            return {"type": "tool_result", "tool_use_id": b.id,
+                    "is_error": True, "content": f"{b.name} failed: {type(e).__name__}"}
+    return await asyncio.gather(*(one(b) for b in blocks))</code></pre></div>
+
+    <div class="note tip"><span class="tag">When to hand-write it</span><p>Genuine reasons: a custom transport, a request shape the SDK can't build, or avoiding a beta dependency. Approval gates, error interception, modified results, retrying a turn and streaming all work with the runner.</p></div>
+
+    <!-- ───────── 31.4 ───────── -->
+    <h3 id="s31-4">31.4 Pattern: MCP, the tool integration standard</h3>
+    <div class="read">
+      <p><strong>This is the biggest structural change in agent engineering since 2024.</strong> MCP is a vendor-neutral protocol for exposing tools, resources and prompts to any model. Anthropic released it in November 2024 and donated it to the Linux Foundation's Agentic AI Foundation in December 2025; OpenAI, Google, Microsoft, AWS and Cloudflare all support it. It went from about 2M to <strong>97M monthly SDK downloads</strong>, with 5,800+ public servers.</p>
+      <p>The point: <strong>write a tool once, use it from any client</strong> (Claude Desktop, your own agent, someone else's IDE) instead of re-implementing it per framework.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 432" style="min-width:880px" role="img"
+          aria-label="MCP architecture in three columns. On the left are clients: Claude Desktop launches the server locally over stdio, your own agent connects over stdio or HTTP, and the Claude API connects server-side over HTTP using the mcp_servers URL. In the middle is one MCP server, weather.py, built with MCPServer, which exposes tools the model calls, resources it can read and reusable prompts. On the right are the real systems behind it: the National Weather Service API, fetched with await fetch, and whatever files or databases a tool wraps. A third-party MCP server is code with tool access and should be treated like an npm dependency with filesystem permissions.">
+          <defs><marker id="p7f5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="16" width="238" height="308" rx="14" class="band"/><text x="38" y="42" class="q-t">Clients</text><text x="98" y="42" class="q-s">any host</text>
+          <rect x="420" y="16" width="268" height="308" rx="14" class="band"/><text x="436" y="42" class="q-t">MCP server</text><text x="524" y="42" class="q-s">written once</text>
+          <rect x="760" y="16" width="218" height="308" rx="14" class="band"/><text x="776" y="42" class="q-t">Behind it</text><text x="852" y="42" class="q-s">real systems</text>
+          <!-- clients -->
+          <rect x="38" y="62" width="206" height="66" rx="10" class="u" stroke-width="1.3"/><text x="54" y="90" class="q-t">Claude Desktop</text><text x="54" y="110" class="q-s">launches the server locally</text>
+          <rect x="38" y="148" width="206" height="66" rx="10" class="c" stroke-width="1.3"/><text x="54" y="176" class="q-t">Your own agent</text><text x="54" y="196" class="q-s">an MCP client in Python</text>
+          <rect x="38" y="234" width="206" height="66" rx="10" class="m" stroke-width="1.3"/><text x="54" y="262" class="q-t">Claude API</text><text x="54" y="282" class="q-s">connects server-side for you</text>
+          <!-- server -->
+          <rect x="436" y="62" width="236" height="242" rx="12" class="x" stroke-width="2.2"/>
+          <text x="452" y="86" class="q-h">weather.py</text><text x="452" y="106" class="q-c">MCPServer("weather")</text>
+          <rect x="452" y="120" width="204" height="52" rx="10" class="q-card"/><text x="468" y="142" class="q-t">tools</text><text x="468" y="161" class="q-s">functions the model calls</text>
+          <rect x="452" y="182" width="204" height="52" rx="10" class="q-card"/><text x="468" y="204" class="q-t">resources</text><text x="468" y="223" class="q-s">file-like data it can read</text>
+          <rect x="452" y="244" width="204" height="52" rx="10" class="q-card"/><text x="468" y="266" class="q-t">prompts</text><text x="468" y="285" class="q-s">reusable templates</text>
+          <!-- client → server -->
+          <text x="340" y="87" class="q-s" text-anchor="middle">stdio · local subprocess</text>
+          <line x1="244" y1="95" x2="432" y2="95" class="q-ar qs-u" marker-end="url(#p7f5)"/>
+          <text x="340" y="173" class="q-s" text-anchor="middle">stdio or HTTP</text>
+          <line x1="244" y1="181" x2="432" y2="181" class="q-ar" marker-end="url(#p7f5)"/>
+          <text x="340" y="259" class="q-s" text-anchor="middle">HTTP · mcp_servers url</text>
+          <line x1="244" y1="267" x2="432" y2="267" class="q-ar qs-m" marker-end="url(#p7f5)"/>
+          <!-- behind -->
+          <rect x="776" y="100" width="186" height="66" rx="10" class="g" stroke-width="1.3"/><text x="792" y="128" class="q-t">NWS weather API</text><text x="792" y="148" class="q-s">alerts by US state</text>
+          <rect x="776" y="200" width="186" height="66" rx="10" class="d" stroke-width="1.3"/><text x="792" y="228" class="q-t">Files, databases</text><text x="792" y="248" class="q-s">whatever a tool wraps</text>
+          <text x="722" y="125" class="q-s" text-anchor="middle">fetch()</text>
+          <line x1="672" y1="133" x2="772" y2="133" class="q-ar qs-x" marker-end="url(#p7f5)"/>
+          <text x="722" y="225" class="q-s" text-anchor="middle">read</text>
+          <line x1="672" y1="233" x2="772" y2="233" class="q-ar qs-d" marker-end="url(#p7f5)"/>
+          <!-- security band -->
+          <rect x="22" y="344" width="958" height="70" rx="10" class="w" stroke-width="1.1"/>
+          <text x="40" y="370" class="q-t">Security: a third-party MCP server is code you grant tool access to</text>
+          <text x="40" y="394" class="q-s">treat it like an npm dependency with filesystem permissions · least privilege · confirm consequential actions · never trust its output</text>
+        </svg>
+      </div>
+      <figcaption><b>One server, many clients.</b> The tool lives in the middle column once; only the transport changes per client: stdio for a local subprocess, HTTP for a remote server that the Claude API can call for you.</figcaption>
+    </figure>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>weather.py · uv add "mcp[cli]"</span></div>
+<pre><code class="py">from mcp.server import MCPServer
+
+mcp = MCPServer("weather")
+
+@mcp.tool()
+async def get_alerts(state: str) -&gt; str:
+    """Get active weather alerts for a US state.
+
+    Args:
+        state: Two-letter US state code, e.g. "CA" or "NY".
+    """
+    data = await fetch(f"{NWS_API_BASE}/alerts/active/area/{state}")
+    if not data.get("features"):
+        return "No active alerts for this state."
+    return "\n---\n".join(format_alert(f) for f in data["features"])
+
+if __name__ == "__main__":
+    mcp.run(transport="stdio")</code></pre></div>
+
+    <div class="read">
+      <p>That is the whole server. <code>@mcp.tool()</code> generates the schema from the signature and docstring, the same contract as <a href="#s31-2">31.2</a>. MCP servers expose three things: <strong>tools</strong> (functions the model calls), <strong>resources</strong> (file-like data it can read) and <strong>prompts</strong> (reusable templates).</p>
+      <p><strong>Connecting to a remote server from the API:</strong> Claude connects server-side, so you run no client code. Both halves are required.</p>
+    </div>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>remote MCP from the Messages API</span></div>
+<pre><code class="py">client.beta.messages.create(
+    model="claude-opus-5",
+    max_tokens=16000,
+    betas=["mcp-client-2025-11-20"],
+    mcp_servers=[{"type": "url", "url": "https://mcp.example.com/sse", "name": "example"}],
+    tools=[{"type": "mcp_toolset", "mcp_server_name": "example"}],   # ← must reference by name
+    messages=[...],
+)</code></pre></div>
+
+    <div class="note trap"><span class="tag">Trap</span><p><code>mcp_servers</code> alone is a validation error: the <code>mcp_toolset</code> entry in <code>tools</code> must reference the server by name.</p></div>
+    <div class="note trap"><span class="tag">Security</span><p>An MCP server is code you are granting tool access to. Treat a third-party server the way you would treat an npm dependency with filesystem permissions, because that is what it is. Everything in <a href="part-5.html#s29">section 29.3 (prompt injection)</a> applies: least privilege, confirm consequential actions, and never assume a server's output is trustworthy just because you configured it.</p></div>
+
+    <!-- ───────── 31.5 ───────── -->
+    <h3 id="s31-5">31.5 Pattern: structured output instead of parsing</h3>
+    <div class="read">
+      <p>The single highest-value pattern for reliability. Define the shape; the model is constrained to produce it. <strong>If you find yourself writing string checks on model output, reach for a schema instead.</strong></p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 418" style="min-width:880px" role="img"
+          aria-label="Before and after. Before: you prompt for a sentence and get free text such as User is a nurse, NONE, or Sure, here is the fact. You then parse it with string surgery: strip, compare to NONE, check startswith User, split on full stops, return an empty string. The result is a string, or an empty string when a guess was wrong, and the bugs show up in production. After: messages.parse with output_format MemoryFact constrains the reply to the schema. The SDK validates it into a MemoryFact with fact, category and confidence, and parsed_output gives you a validated, typed object. strict true does the same for tool arguments.">
+          <defs><marker id="p7f6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="28" class="q-t qe-w">Before · prompt for a sentence, then parse</text>
+          <text x="510" y="28" class="q-t qe-ok">After · define the shape, get an object</text>
+          <!-- left -->
+          <rect x="22" y="44" width="470" height="76" rx="10" class="m" stroke-width="1.3"/>
+          <text x="40" y="68" class="q-t">Free-text reply</text>
+          <text x="40" y="90" class="q-c">"User is a nurse."   "NONE"</text>
+          <text x="40" y="108" class="q-c">"Sure! Here is the fact: User…"</text>
+          <line x1="257" y1="120" x2="257" y2="156" class="q-ar qs-w" marker-end="url(#p7f6)"/><text x="269" y="143" class="q-s">you parse it</text>
+          <rect x="22" y="160" width="470" height="76" rx="10" class="w" stroke-width="1.3"/>
+          <text x="40" y="184" class="q-t">String surgery</text>
+          <text x="40" y="206" class="q-c">.strip() · == "NONE" · startswith("User")</text>
+          <text x="40" y="226" class="q-c">split(".") · loop · return ""</text>
+          <line x1="257" y1="236" x2="257" y2="272" class="q-ar qs-w" marker-end="url(#p7f6)"/><text x="269" y="259" class="q-s">returns</text>
+          <rect x="22" y="276" width="470" height="56" rx="10" class="w" stroke-width="1.3"/>
+          <text x="40" y="300" class="q-t">a str, or "" when a guess was wrong</text>
+          <text x="40" y="320" class="q-s">bugs show up in production, not in the type checker</text>
+          <!-- right -->
+          <rect x="510" y="44" width="470" height="76" rx="10" class="m" stroke-width="1.3"/>
+          <text x="528" y="68" class="q-t">Reply constrained to the schema</text>
+          <text x="528" y="90" class="q-c">messages.parse(output_format=MemoryFact)</text>
+          <text x="528" y="108" class="q-s">the model cannot produce another shape</text>
+          <line x1="745" y1="120" x2="745" y2="156" class="q-ar qs-c" marker-end="url(#p7f6)"/><text x="757" y="143" class="q-s">SDK validates</text>
+          <rect x="510" y="160" width="470" height="76" rx="10" class="c" stroke-width="1.3"/>
+          <text x="528" y="184" class="q-t">class MemoryFact(BaseModel)</text>
+          <text x="528" y="206" class="q-c">fact: str · confidence: float</text>
+          <text x="528" y="226" class="q-c">category: Literal["profession", …]</text>
+          <line x1="745" y1="236" x2="745" y2="272" class="q-ar qs-ok" marker-end="url(#p7f6)"/><text x="757" y="259" class="q-s">.parsed_output</text>
+          <rect x="510" y="276" width="470" height="56" rx="10" class="q-okb" stroke-width="1.4"/>
+          <text x="528" y="300" class="q-t qe-ok">fact.category, fact.confidence</text>
+          <text x="528" y="320" class="q-s">a validated object · your editor autocompletes it</text>
+          <!-- band -->
+          <rect x="22" y="350" width="958" height="52" rx="10" class="g" stroke-width="1.1"/>
+          <text x="40" y="372" class="q-t">strict: true on a tool definition</text>
+          <text x="40" y="392" class="q-s">does the same for tool arguments · numeric and length limits are stripped and checked client-side by the SDK</text>
+        </svg>
+      </div>
+      <figcaption><b>Move the contract from your parser into the request.</b> On the left every branch is a guess about how the model might misbehave; on the right the shape is enforced before you ever see the reply.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Python · now</span><span>messages.parse + Pydantic</span></div>
+<pre><code class="py">from pydantic import BaseModel
+from typing import Literal
+import anthropic
+
+class MemoryFact(BaseModel):
+    fact: str
+    category: Literal["profession", "preference",
+                      "goal", "background"]
+    confidence: float
+
+client = anthropic.Anthropic()
+response = client.messages.parse(
+    model="claude-opus-5",
+    max_tokens=1024,
+    messages=[{"role": "user",
+               "content": user_message}],
+    output_format=MemoryFact,
+)
+fact = response.parsed_output   # a validated MemoryFact
+print(fact.category, fact.confidence)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Python · old</span><span>string surgery</span></div>
+<pre><code class="py"># Prompt for a bare sentence, then defend against
+# every way the model might not comply
+result = response.content.strip()
+if result.upper() == "NONE":
+    return ""
+if not result.startswith("User"):   # model added a preamble
+    for sentence in result.split("."):
+        if sentence.strip().startswith("User"):
+            return sentence.strip()
+    return ""</code></pre></div>
+    </div>
+
+    <div class="note js"><span class="tag">If you know JS</span><p>The <code>MemoryFact</code> model plays the role of a Zod schema plus <code>z.infer&lt;typeof MemoryFact&gt;</code>: one definition gives you the JSON schema sent to the model and the static type you code against. <code>Literal[...]</code> is a string-literal union like <code>"profession" | "goal"</code>.</p></div>
+
+    <div class="tbl"><table><thead><tr><th>Schema feature</th><th>Supported?</th></tr></thead><tbody>
+      <tr><td><code>enum</code>, <code>const</code>, <code>anyOf</code>, <code>$ref</code>, common string formats</td><td>Yes</td></tr>
+      <tr><td>Recursive schemas</td><td>No</td></tr>
+      <tr><td>Numeric/length constraints (<code>minimum</code>, <code>maxLength</code>)</td><td>No: the Python SDK strips them and validates them client-side</td></tr>
+    </tbody></table></div>
+
+    <!-- ───────── 31.6 ───────── -->
+    <h3 id="s31-6">31.6 Pattern: Pydantic AI for typed, mostly-linear agents</h3>
+    <div class="read">
+      <p>Pydantic AI reached 1.0 in April 2026. The pitch: type safety end to end, automatic retries on malformed output, and roughly half the code of a graph framework for the same chat agent.</p>
+    </div>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>a typed support agent</span></div>
+<pre><code class="py">from pydantic import BaseModel
+from pydantic_ai import Agent, RunContext
+from dataclasses import dataclass
+
+class SupportOutput(BaseModel):
+    advice: str
+    escalate: bool
+    risk: int
+
+@dataclass
+class Deps:
+    customer_id: int
+    db: Database
+
+agent = Agent(
+    "anthropic:claude-opus-5",
+    deps_type=Deps,
+    output_type=SupportOutput,        # validated; retried automatically if malformed
+    system_prompt="You are a support agent. Assess risk and advise.",
+)
+
+@agent.tool
+async def customer_balance(ctx: RunContext[Deps]) -&gt; float:
+    """Return the customer's current account balance in USD."""
+    return await ctx.deps.db.balance(ctx.deps.customer_id)
+
+result = await agent.run("What is my balance?", deps=Deps(customer_id=123, db=db))
+print(result.output.advice, result.output.risk)     # fully typed</code></pre></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 716" style="min-width:880px" role="img"
+          aria-label="A Pydantic AI run as a lane sequence across your code, the agent, Claude, the customer_balance tool and the injected Deps. Your code calls agent.run with the question and a Deps object. The agent sends Claude the prompt, the tool schema and the output schema, and Claude asks to call customer_balance. The agent calls the tool with a RunContext of Deps; the tool calls ctx.deps.db.balance and gets a number back, which returns to the agent as a float. The agent sends the tool result, and Claude answers with JSON for SupportOutput. The agent validates it as SupportOutput, asking again automatically if it is malformed, and returns result.output to your code, fully typed. Because dependencies are injected, a test can pass a fake Deps and touch no network.">
+          <defs><marker id="p7f7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="18" y="16" width="164" height="48" rx="12" class="c" stroke-width="1.4"/><text x="100" y="38" class="q-t" text-anchor="middle">Your code</text><text x="100" y="55" class="q-s" text-anchor="middle">await agent.run</text>
+          <rect x="218" y="16" width="164" height="48" rx="12" class="k" stroke-width="1.4"/><text x="300" y="38" class="q-t" text-anchor="middle">Agent</text><text x="300" y="55" class="q-s" text-anchor="middle">Pydantic AI</text>
+          <rect x="418" y="16" width="164" height="48" rx="12" class="m" stroke-width="1.4"/><text x="500" y="38" class="q-t" text-anchor="middle">Claude</text><text x="500" y="55" class="q-s" text-anchor="middle">the model</text>
+          <rect x="618" y="16" width="164" height="48" rx="12" class="x" stroke-width="1.4"/><text x="700" y="38" class="q-t" text-anchor="middle">customer_balance</text><text x="700" y="55" class="q-s" text-anchor="middle">@agent.tool</text>
+          <rect x="818" y="16" width="164" height="48" rx="12" class="d" stroke-width="1.4"/><text x="900" y="38" class="q-t" text-anchor="middle">Deps</text><text x="900" y="55" class="q-s" text-anchor="middle">customer_id, db</text>
+          <line x1="100" y1="64" x2="100" y2="566" class="q-life"/><line x1="300" y1="64" x2="300" y2="566" class="q-life"/><line x1="500" y1="64" x2="500" y2="566" class="q-life"/><line x1="700" y1="64" x2="700" y2="566" class="q-life"/><line x1="900" y1="64" x2="900" y2="566" class="q-life"/>
+          <!-- 1 -->
+          <circle cx="114" cy="100" r="9" class="qd-c"/><text x="114" y="104" class="q-n" text-anchor="middle">1</text>
+          <text x="130" y="104" class="q-l q-halo">agent.run("What is my balance?", deps=…)</text>
+          <line x1="100" y1="116" x2="296" y2="116" class="q-ar qs-c" marker-end="url(#p7f7)"/>
+          <!-- 2 -->
+          <circle cx="314" cy="142" r="9" class="qd-k"/><text x="314" y="146" class="q-n" text-anchor="middle">2</text>
+          <text x="330" y="146" class="q-l q-halo">prompt + tool schema + output schema</text>
+          <line x1="300" y1="158" x2="496" y2="158" class="q-ar qs-m" marker-end="url(#p7f7)"/>
+          <text x="474" y="184" class="q-l q-halo" text-anchor="end">call customer_balance</text>
+          <line x1="496" y1="194" x2="304" y2="194" class="q-as qs-m" marker-end="url(#p7f7)"/>
+          <!-- 3 -->
+          <circle cx="314" cy="220" r="9" class="qd-k"/><text x="314" y="224" class="q-n" text-anchor="middle">3</text>
+          <text x="330" y="224" class="q-l q-halo">customer_balance(ctx: RunContext[Deps])</text>
+          <line x1="300" y1="236" x2="696" y2="236" class="q-ar qs-x" marker-end="url(#p7f7)"/>
+          <!-- 4 -->
+          <circle cx="714" cy="262" r="9" class="qd-x"/><text x="714" y="266" class="q-n" text-anchor="middle">4</text>
+          <text x="730" y="266" class="q-l q-halo">ctx.deps.db.balance(…)</text>
+          <line x1="700" y1="278" x2="896" y2="278" class="q-ar qs-d" marker-end="url(#p7f7)"/>
+          <text x="874" y="304" class="q-l q-halo" text-anchor="end">1240.50</text>
+          <line x1="896" y1="314" x2="704" y2="314" class="q-as qs-d" marker-end="url(#p7f7)"/>
+          <text x="674" y="340" class="q-l q-halo" text-anchor="end">float</text>
+          <line x1="696" y1="350" x2="304" y2="350" class="q-as qs-x" marker-end="url(#p7f7)"/>
+          <!-- 5 -->
+          <circle cx="314" cy="376" r="9" class="qd-k"/><text x="314" y="380" class="q-n" text-anchor="middle">5</text>
+          <text x="330" y="380" class="q-l q-halo">tool result</text>
+          <line x1="300" y1="392" x2="496" y2="392" class="q-ar qs-m" marker-end="url(#p7f7)"/>
+          <text x="474" y="418" class="q-l q-halo" text-anchor="end">JSON for SupportOutput</text>
+          <line x1="496" y1="428" x2="304" y2="428" class="q-as qs-m" marker-end="url(#p7f7)"/>
+          <!-- 6 local work -->
+          <rect x="202" y="446" width="282" height="70" rx="10" class="k" stroke-width="1.2"/>
+          <circle cx="220" cy="464" r="9" class="qd-k"/><text x="220" y="468" class="q-n" text-anchor="middle">6</text>
+          <text x="236" y="468" class="q-t">validate as SupportOutput</text>
+          <text x="218" y="488" class="q-c">advice · escalate · risk</text>
+          <text x="218" y="506" class="q-s">malformed → asked again automatically</text>
+          <!-- 7 -->
+          <circle cx="282" cy="536" r="9" class="qd-ok"/><text x="282" y="540" class="q-n" text-anchor="middle">7</text>
+          <text x="266" y="540" class="q-l q-halo" text-anchor="end">result.output: SupportOutput</text>
+          <line x1="296" y1="556" x2="104" y2="556" class="q-as qs-ok" marker-end="url(#p7f7)"/>
+          <!-- band -->
+          <rect x="22" y="576" width="958" height="52" rx="10" class="d" stroke-width="1.1"/>
+          <text x="40" y="598" class="q-t">Dependencies are injected and typed</text>
+          <text x="40" y="618" class="q-s">tools get a real db handle through ctx.deps, not a global · a test passes a fake Deps and no network is touched</text>
+          <!-- summary -->
+          <rect x="22" y="644" width="470" height="54" rx="10" class="q-okb" stroke-width="1.2"/>
+          <text x="40" y="666" class="q-t qe-ok">Choose it when</text>
+          <text x="40" y="685" class="q-s">the flow is mostly linear · output structure matters · types catch bugs</text>
+          <rect x="510" y="644" width="470" height="54" rx="10" class="g" stroke-width="1.2"/>
+          <text x="528" y="666" class="q-t">1.0 since April 2026</text>
+          <text x="528" y="685" class="q-s">about half the code of a graph framework for the same chat agent</text>
+        </svg>
+      </div>
+      <figcaption><b>Types at both ends.</b> <code>Deps</code> goes in typed, <code>SupportOutput</code> comes out validated, and the loop between them is the framework's job.</figcaption>
+    </figure>
+
+    <div class="read">
+      <p>Note <code>deps_type</code>: dependencies are injected and typed, so tools receive a real database handle instead of reaching for a global. That makes the agent testable: pass a fake <code>Deps</code> and no network is touched.</p>
+      <p><strong>Choose it when</strong> the workflow is mostly linear, output structure matters, and you want type checking to catch mistakes before runtime.</p>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p><code>RunContext[Deps]</code> is a generic, like <code>RunContext&lt;Deps&gt;</code>. Injecting <code>deps</code> per run is the same idea as passing a context object into a handler instead of importing a singleton.</p></div>
+
+    <!-- ───────── 31.7 ───────── -->
+    <h3 id="s31-7">31.7 Pattern: LangGraph for stateful, durable workflows</h3>
+    <div class="read">
+      <p>LangGraph models an agent as a <strong>graph of nodes with persistent state</strong>. It takes more code than Pydantic AI, and it is worth it when you need durability.</p>
+    </div>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>StateGraph with a checkpointer</span></div>
+<pre><code class="py">from langgraph.graph import StateGraph, END
+from langgraph.checkpoint.memory import MemorySaver
+from typing import TypedDict, Annotated
+import operator
+
+class State(TypedDict):
+    messages: Annotated[list, operator.add]     # reducer: new messages append
+    retrieved: list[str]
+
+def retrieve(state: State) -&gt; dict:
+    return {"retrieved": search(state["messages"][-1])}
+
+def generate(state: State) -&gt; dict:
+    return {"messages": [call_model(state)]}
+
+def should_continue(state: State) -&gt; str:
+    return "retrieve" if needs_more_context(state) else END
+
+builder = StateGraph(State)
+builder.add_node("retrieve", retrieve)
+builder.add_node("generate", generate)
+builder.set_entry_point("retrieve")
+builder.add_edge("retrieve", "generate")
+builder.add_conditional_edges("generate", should_continue)
+
+graph = builder.compile(checkpointer=MemorySaver())     # ← durability
+
+config = {"configurable": {"thread_id": "user-123"}}
+result = await graph.ainvoke({"messages": [msg]}, config)</code></pre></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 438" style="min-width:880px" role="img"
+          aria-label="The LangGraph example as a state map. The entry point leads from START to the retrieve node, which searches with the last message. add_edge leads from retrieve to generate, which calls the model and appends a message. From generate, should_continue either loops back to retrieve when more context is needed or goes to END. Each node returns a partial dict that is merged into one shared State: messages uses an append reducer, retrieved is overwritten. The MemorySaver checkpointer snapshots the state after every node, keyed by thread_id user-123. That checkpoint lets a crashed run resume and lets a human-in-the-loop interrupt pause before a risky node and resume after approval.">
+          <defs><marker id="p7f8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- nodes -->
+          <rect x="22" y="104" width="120" height="52" rx="26" class="g" stroke-width="1.4"/><text x="82" y="135" class="q-h" text-anchor="middle">START</text>
+          <rect x="222" y="90" width="190" height="80" rx="40" class="c" stroke-width="1.4"/>
+          <text x="317" y="124" class="q-h" text-anchor="middle">retrieve</text><text x="317" y="145" class="q-s" text-anchor="middle">search(last message)</text>
+          <rect x="492" y="80" width="210" height="100" rx="50" class="c" stroke-width="2.2"/>
+          <text x="597" y="118" class="q-h" text-anchor="middle">generate</text><text x="597" y="139" class="q-s" text-anchor="middle">call_model(state)</text><text x="597" y="157" class="q-s" text-anchor="middle">appends a message</text>
+          <rect x="818" y="104" width="160" height="52" rx="26" class="q-okb" stroke-width="1.6"/><text x="898" y="135" class="q-h qe-ok" text-anchor="middle">END</text>
+          <!-- edges -->
+          <line x1="142" y1="130" x2="218" y2="130" class="q-ar" marker-end="url(#p7f8)"/><text x="180" y="120" class="q-s q-halo" text-anchor="middle">entry</text>
+          <line x1="412" y1="130" x2="488" y2="130" class="q-ar" marker-end="url(#p7f8)"/><text x="450" y="120" class="q-s q-halo" text-anchor="middle">add_edge</text>
+          <line x1="702" y1="130" x2="814" y2="130" class="q-ar qs-ok" marker-end="url(#p7f8)"/><text x="758" y="120" class="q-s q-halo" text-anchor="middle">else → END</text>
+          <path d="M560,82 C540,18 360,18 338,88" class="q-ar qs-k" marker-end="url(#p7f8)"/>
+          <text x="450" y="24" class="q-l q-halo" text-anchor="middle">should_continue: needs more context</text>
+          <!-- state band -->
+          <line x1="317" y1="170" x2="317" y2="206" class="q-as qs-d" marker-end="url(#p7f8)"/><text x="329" y="194" class="q-s q-halo">returns {"retrieved": …}</text>
+          <line x1="597" y1="180" x2="597" y2="206" class="q-as qs-d" marker-end="url(#p7f8)"/><text x="609" y="198" class="q-s q-halo">returns {"messages": [msg]}</text>
+          <rect x="22" y="210" width="956" height="80" rx="12" class="d" stroke-width="1.3"/>
+          <text x="40" y="234" class="q-t">State · one shared TypedDict</text>
+          <text x="40" y="256" class="q-c">messages: Annotated[list, operator.add]  ·  retrieved: list[str]</text>
+          <text x="40" y="276" class="q-s">a node returns a partial dict · the reducer appends new messages · other keys are overwritten</text>
+          <!-- down to cards -->
+          <line x1="175" y1="290" x2="175" y2="326" class="q-as qs-d" marker-end="url(#p7f8)"/><text x="187" y="313" class="q-s">snapshot after every node</text>
+          <line x1="500" y1="290" x2="500" y2="326" class="q-as qs-w" marker-end="url(#p7f8)"/><text x="512" y="313" class="q-s">resume</text>
+          <line x1="825" y1="290" x2="825" y2="326" class="q-as qs-u" marker-end="url(#p7f8)"/><text x="837" y="313" class="q-s">interrupt</text>
+          <rect x="22" y="330" width="306" height="92" rx="12" class="d" stroke-width="1.3"/>
+          <text x="40" y="358" class="q-h">MemorySaver checkpointer</text><text x="40" y="380" class="q-s">state saved per thread_id</text><text x="40" y="398" class="q-s">thread_id = "user-123"</text>
+          <rect x="347" y="330" width="306" height="92" rx="12" class="w" stroke-width="1.3"/>
+          <text x="365" y="358" class="q-h">Crash → resume</text><text x="365" y="380" class="q-s">restart from the last checkpoint</text><text x="365" y="398" class="q-s">time-travel: replay any step</text>
+          <rect x="672" y="330" width="306" height="92" rx="12" class="u" stroke-width="1.3"/>
+          <text x="690" y="358" class="q-h">Human-in-the-loop</text><text x="690" y="380" class="q-s">pause before a risky node</text><text x="690" y="398" class="q-s">resume after a person approves</text>
+        </svg>
+      </div>
+      <figcaption><b>The graph is cheap; the checkpoint is the point.</b> Nodes only return partial updates to one shared State, and because that State is saved after every node, a run can survive a crash, be replayed, or wait for a human.</figcaption>
+    </figure>
+
+    <div class="read">
+      <p><strong>Choose it when</strong> you need checkpointing (resume after a crash), time-travel debugging, human-in-the-loop approval gates, audit trails, or genuinely cyclic multi-agent flows. LangGraph is the recommended orchestration layer in the LangChain ecosystem; it builds on LangChain rather than replacing it.</p>
+    </div>
+    <div class="note tip"><span class="tag">The honest trade-off</span><p>The same chat agent is roughly 160 lines in Pydantic AI and 280 in LangGraph. Pay that difference for durability you actually need, not for the architecture diagram.</p></div>
+
+    <!-- ───────── 31.8 ───────── -->
+    <h3 id="s31-8">31.8 Pattern: streaming</h3>
+    <div class="read">
+      <p>Streaming does not reduce total latency; it collapses <em>perceived</em> latency from "8 seconds of nothing" to "first word in 400 ms". It also avoids HTTP timeouts on long generations: the SDK <strong>refuses</strong> non-streaming requests it estimates will exceed about 10 minutes.</p>
+    </div>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>async stream</span></div>
+<pre><code class="py">async with client.messages.stream(
+    model="claude-opus-5",
+    max_tokens=64000,
+    messages=messages,
+) as stream:
+    async for text in stream.text_stream:
+        yield text
+    # full message when you need usage/stop_reason
+    final = await stream.get_final_message()</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>the same shape you know</span></div>
+<pre><code class="js">const stream = client.messages.stream({
+  model: "claude-opus-5",
+  max_tokens: 64000,
+  messages,
+});
+for await (const event of stream) {
+  // forward text deltas to the browser
+}
+const final = await stream.finalMessage();</code></pre></div>
+    </div>
+
+    <div class="read">
+      <p>Use <code>.get_final_message()</code> whenever you don't need per-event handling: you get timeout protection without writing event plumbing. <a href="part-3.html#s24">Section 24</a> wires this into SSE and a browser.</p>
+    </div>
+    <div class="note tip"><span class="tag">Defaults worth internalising</span><p><code>max_tokens</code> ≈ 16000 for non-streaming, ≈ 64000 for streaming. Lowballing it truncates mid-thought and forces a retry.</p></div>
+
+    <!-- ───────── 31.9 ───────── -->
+    <h3 id="s31-9">31.9 Pattern: manage context deliberately</h3>
+    <div class="read">
+      <p>Long conversations hit two walls: the context window and the bill. Four levers, in increasing order of effort.</p>
+      <p><strong>Prompt caching</strong> is the biggest cost lever. A large stable system prompt re-sent every turn is usually the dominant input cost; caching drops that portion to about 10% of the price.</p>
+    </div>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>cache the stable prefix</span></div>
+<pre><code class="py">response = client.messages.create(
+    model="claude-opus-5",
+    max_tokens=16000,
+    system=[{"type": "text", "text": STABLE_PROMPT, "cache_control": {"type": "ephemeral"}}],
+    messages=messages,
+)
+assert response.usage.cache_read_input_tokens &gt; 0     # verify it's actually hitting</code></pre></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 382" style="min-width:880px" role="img"
+          aria-label="Prompt caching is a prefix match. A request is laid out as tools, then the stable system prompt, then the cache_control breakpoint, then the messages so far and the current question. On turn 1 the prefix is written to the cache. On turn 2, with the same prefix, everything before the breakpoint is a cache read at about 10 percent of the price, and only the volatile part after it is full price. If one byte in the system prompt changes, for example datetime.now, everything from that byte onward misses and is rebuilt at full price. Silent invalidators include datetime.now in the system prompt, a request UUID near the front, json.dumps without sort_keys, iterating a set, and a tool list that varies per user.">
+          <defs><marker id="p7f9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="600" y="30" class="q-c qe-k" text-anchor="middle">cache_control breakpoint</text>
+          <line x1="600" y1="38" x2="600" y2="56" class="q-ar qs-k" marker-end="url(#p7f9)"/>
+          <!-- row 1 -->
+          <text x="22" y="80" class="q-t">Turn 1</text><text x="22" y="98" class="q-s">cache written</text>
+          <rect x="190" y="60" width="140" height="44" rx="8" class="k" stroke-width="1.3"/><text x="260" y="87" class="q-c" text-anchor="middle">tools</text>
+          <rect x="330" y="60" width="270" height="44" rx="8" class="c" stroke-width="1.3"/><text x="465" y="87" class="q-c" text-anchor="middle">STABLE system prompt</text>
+          <rect x="600" y="60" width="200" height="44" rx="8" class="u" stroke-width="1.3"/><text x="700" y="87" class="q-c" text-anchor="middle">messages so far</text>
+          <rect x="800" y="60" width="178" height="44" rx="8" class="u" stroke-width="1.3"/><text x="889" y="87" class="q-c" text-anchor="middle">current question</text>
+          <!-- row 2 -->
+          <text x="22" y="160" class="q-t">Turn 2</text><text x="22" y="178" class="q-s">same prefix</text>
+          <rect x="190" y="140" width="410" height="44" rx="8" class="q-okb" stroke-width="1.4"/><text x="395" y="167" class="q-t qe-ok" text-anchor="middle">cache read · ~10% of the price</text>
+          <rect x="600" y="140" width="378" height="44" rx="8" class="g" stroke-width="1.3"/><text x="789" y="167" class="q-s" text-anchor="middle">full price · volatile, after the breakpoint</text>
+          <!-- row 3 -->
+          <text x="22" y="240" class="q-t">Turn 2, broken</text><text x="22" y="258" class="q-s">one byte changed</text>
+          <rect x="190" y="220" width="210" height="44" rx="8" class="q-okb" stroke-width="1.4"/><text x="295" y="247" class="q-s" text-anchor="middle">read</text>
+          <rect x="400" y="220" width="200" height="44" rx="8" class="w" stroke-width="1.4"/><text x="500" y="247" class="q-c qe-w" text-anchor="middle">datetime.now()</text>
+          <rect x="600" y="220" width="378" height="44" rx="8" class="w" stroke-width="1.4"/><text x="789" y="247" class="q-s" text-anchor="middle">miss · everything after it rebuilt at full price</text>
+          <text x="400" y="210" class="q-s qe-w" text-anchor="middle">changed here ↓</text>
+          <!-- band -->
+          <rect x="22" y="290" width="958" height="72" rx="10" class="w" stroke-width="1.1"/>
+          <text x="40" y="316" class="q-t">Silent invalidators to hunt for</text>
+          <text x="40" y="340" class="q-s">datetime.now() in the system prompt · a request UUID near the front · json.dumps() without sort_keys=True · iterating a set · a per-user tool list</text>
+        </svg>
+      </div>
+      <figcaption><b>Caching is a prefix match, so order is a design decision.</b> Put stable content first and volatile content (timestamps, per-user data, the current question) after the last breakpoint; one changed byte invalidates everything behind it.</figcaption>
+    </figure>
+
+    <div class="tbl"><table><thead><tr><th>Lever</th><th>What it does</th><th>Gotcha</th></tr></thead><tbody>
+      <tr><td><strong>Prompt caching</strong></td><td>Re-reads a stable prefix at ~10% of the price</td><td>Prefix match: verify <code>cache_read_input_tokens &gt; 0</code></td></tr>
+      <tr><td><strong>Compaction</strong></td><td>The API summarises earlier context server-side as you near the limit</td><td>Append <code>response.content</code> (not just the text) back to <code>messages</code>, or you silently lose the compaction state</td></tr>
+      <tr><td><strong>Context editing</strong></td><td><em>Clears</em> stale tool results and thinking blocks instead of summarising them</td><td></td></tr>
+      <tr><td><strong>Token counting</strong></td><td>Measure, don't guess: <code>client.messages.count_tokens(...)</code></td><td>Never <code>tiktoken</code>: OpenAI's tokenizer undercounts Claude by 15–20% on prose, more on code</td></tr>
+    </tbody></table></div>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>count, don't estimate</span></div>
+<pre><code class="py">count = client.messages.count_tokens(model=MODEL, messages=messages, system=system)</code></pre></div>
+
+    <!-- ───────── 31.10 ───────── -->
+    <h3 id="s31-10">31.10 Pattern: thinking and effort</h3>
+    <div class="read">
+      <p>Current models expose two dials that replace older prompt tricks.</p>
+    </div>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>adaptive thinking + effort</span></div>
+<pre><code class="py">response = client.messages.create(
+    model="claude-opus-5",
+    max_tokens=16000,
+    thinking={"type": "adaptive", "display": "summarized"},
+    output_config={"effort": "high"},        # low | medium | high | xhigh | max
+    messages=messages,
+)</code></pre></div>
+
+    <div class="read">
+      <ul>
+        <li><strong>Adaptive thinking</strong> lets the model decide how much to reason per request.</li>
+        <li><strong>Effort</strong> trades thoroughness against cost and latency. Sweep it on your own eval set: lower effort means fewer, more consolidated tool calls and less preamble. Don't reflexively pin it to <code>max</code>.</li>
+        <li><strong><code>display: "summarized"</code></strong> matters if you show reasoning to users: the default omits thinking text, which in a streaming UI looks like a long pause before output.</li>
+      </ul>
+    </div>
+    <div class="note legacy"><span class="tag">Legacy</span><p>The fixed <code>budget_tokens</code> approach is removed on current models and returns a 400. Delete <em>"think step by step"</em> (redundant on a thinking model) and <em>"double-check your answer"</em> (now causes over-verification rather than preventing errors) from older prompts.</p></div>
+
+    <!-- ───────── 31.11 ───────── -->
+    <h3 id="s31-11">31.11 Checklist for adding a tool</h3>
+    <div class="read">
+      <ol>
+        <li>Write a normal function with <strong>full type hints</strong> and a <strong>docstring that says when to call it and when not to</strong>.</li>
+        <li>Return a string (or a type the framework serialises). Keep outputs high-signal: bloated tool results burn context.</li>
+        <li>Catch your own exceptions; return <code>is_error: True</code> rather than raising.</li>
+        <li><strong>Validate arguments as untrusted input.</strong> They came from a language model that anyone whose text reaches the context can influence (<a href="part-5.html#s29">section 29.3</a>).</li>
+        <li>Bound the work: input length, timeout, output size.</li>
+        <li><code>async def</code> if it does I/O; <code>asyncio.to_thread</code> if it blocks (<a href="part-3.html#s22">section 22</a>).</li>
+        <li>Decide whether it needs <strong>human confirmation</strong>. Reversibility is the test: a <code>send_email</code> or <code>delete_records</code> tool should gate; a <code>search</code> tool should not.</li>
+        <li>Test three paths: happy, error, abuse.</li>
+        <li>Ask whether it should be an <strong>MCP server</strong> instead: if more than one app will use it, yes.</li>
+      </ol>
+    </div>
+
+    <!-- ───────── 31.12 ───────── -->
+    <h3 id="s31-12">31.12 Mapping a hand-rolled loop to the modern stack</h3>
+    <div class="read">
+      <p>If you maintain a pre-2025 agent, here is what each hand-written piece corresponds to today.</p>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Hand-rolled</th><th>Modern equivalent</th></tr></thead><tbody>
+      <tr><td><code>for i in range(MAX_ITERATIONS)</code> ReAct loop</td><td>SDK tool runner, or a LangGraph graph</td></tr>
+      <tr><td><code>TOOLS</code> list + <code>tool_map</code> dict registry</td><td><code>@beta_tool</code> functions passed to the runner</td></tr>
+      <tr><td>Manual <code>AIMessage</code> / <code>ToolMessage</code> bookkeeping</td><td>Handled by the runner</td></tr>
+      <tr><td>Sequential <code>await tool.ainvoke(...)</code></td><td><code>asyncio.gather</code> over parallel tool calls</td></tr>
+      <tr><td>String post-processing of model output</td><td><code>messages.parse</code> + a Pydantic schema</td></tr>
+      <tr><td><code>TokenBudget</code> char-estimate trimming</td><td><code>count_tokens</code>, compaction, context editing</td></tr>
+      <tr><td>Per-request system prompt assembly</td><td>Stable cached prefix + volatile content after</td></tr>
+      <tr><td>Custom tools bound to one service</td><td>An MCP server, reusable anywhere</td></tr>
+      <tr><td><code>temperature</code> / <code>budget_tokens</code> tuning</td><td><code>thinking: adaptive</code> + <code>output_config.effort</code></td></tr>
+    </tbody></table></div>
+    <div class="note legacy"><span class="tag">Legacy</span><p>None of this is wasted knowledge: understanding the loop is exactly why you can debug the runner when it misbehaves. But new code should not start there.</p></div>
+
+    <div class="keys">
+      <div class="key"><b>Climb the ladder slowly</b>One call plus a schema solves most "agent" tasks; add a tool runner, MCP or a framework only when the task demands it.</div>
+      <div class="key"><b>Hints + docstring = contract</b>The decorator turns them into the schema; the description decides whether the model calls your tool.</div>
+      <div class="key"><b>Let the runner own the loop</b>Return every tool_result in one message, run parallel calls with gather, and send errors back as is_error data.</div>
+      <div class="key"><b>Schemas beat string parsing</b><code>messages.parse</code> with Pydantic returns a validated object; no guessing at what the model wrote.</div>
+      <div class="key"><b>Pick the framework by durability</b>Pydantic AI for typed linear flows, LangGraph when you need checkpoints, replay or human approval.</div>
+      <div class="key"><b>Order the prompt for the cache</b>Stable first, volatile after the breakpoint; count tokens with the API, never tiktoken.</div>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next part">
+    <a class="prev" href="part-6.html"><small>← Part 6</small>Performance</a>
+    <a class="next" href="part-8.html"><small>Part 8 →</small>Reference</a>
+  </nav>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

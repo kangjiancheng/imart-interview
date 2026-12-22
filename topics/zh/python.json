@@ -1,0 +1,764 @@
+{
+ "fix": [
+  [
+   "Pydantic AI reached 1.0 in April 2026.",
+   "Pydantic AI reached 1.0 in September 2025, and a 2.0 line followed in 2026.",
+   "Part 7 §31.6: v1.0.0 was released on 2025-09-04, not April 2026"
+  ],
+  [
+   "<div class=\"note tip\"><span class=\"tag\">一句话总结</span><p><strong>Agent 后端的难点不在 Python 语法,而在三件事:别阻塞事件循环、在边界上做校验、把模型输出当成不可信输入。</strong> 语法两周能补上,这三条能决定服务能不能上线。</p></div>",
+   "<div class=\"note tip\"><span class=\"tag\"><span class=\"zh\">一句话总结</span><span class=\"en\">In one sentence</span></span><p class=\"zh\"><strong>Agent 后端的难点不在 Python 语法，而在三件事：别阻塞事件循环、在边界上做校验、把模型输出当成不可信输入。</strong>语法两周能补上，这三条决定服务能不能上线。</p><p class=\"en\"><strong>The hard part of an agent backend is not Python syntax. It is three things: never block the event loop, validate at the boundary, and treat model output as untrusted input.</strong> You can pick up the syntax in two weeks; those three decide whether the service can ship.</p></div>",
+   "Part 8: the closing note was Chinese only; it now has an English version too"
+  ],
+  [
+   "As of August 2026:</p>",
+   "Release status below was re-checked in December 2026; the wheel advice is from August 2026, so look at PyTorch's support matrix again before you choose:</p>",
+   "Part 0 §0.2: version table was dated August 2026"
+  ],
+  [
+   "<tr><td>3.15</td><td>Alpha; stable expected Oct 2026</td><td>No</td></tr>",
+   "<tr><td>3.16</td><td>Alpha (first alpha in November 2026)</td><td>No</td></tr>\n<tr><td>3.15</td><td><b>Current stable</b> (released 9 October 2026)</td><td>Too new for the ML stack; check your wheels first</td></tr>",
+   "Part 0 §0.2: Python 3.15.0 final was released on 2026-10-09; 3.16 alpha started in November 2026"
+  ],
+  [
+   "<tr><td>3.14</td><td><b>Current stable</b> (3.14.5+)</td>",
+   "<tr><td>3.14</td><td>Stable, still getting bug fixes</td>",
+   "Part 0 §0.2: 3.14 is no longer the newest"
+  ],
+  [
+   "<tr><td>3.13</td><td>Stable, maturest ML wheel support</td>",
+   "<tr><td>3.13</td><td>Security fixes only since October 2026; maturest ML wheel support</td>",
+   "Part 0 §0.2"
+  ],
+  [
+   "<tr><td>≤ 3.11</td><td>No <code>TaskGroup</code>-era ergonomics</td><td>Avoid for new work</td></tr>",
+   "<tr><td>3.11</td><td>Security fixes only; has <code>TaskGroup</code>, but not <code>itertools.batched</code> or <code>def f[T]()</code></td><td>Avoid for new work</td></tr>\n<tr><td>≤ 3.10</td><td>End of life (3.10 ended in October 2026); no <code>TaskGroup</code>, <code>asyncio.timeout</code> or <code>except*</code></td><td>No</td></tr>",
+   "Part 0 §0.2: the old row said 3.11 had no TaskGroup, but TaskGroup arrived in 3.11 (the note under the table says so too)"
+  ],
+  [
+   "see Part 5 (section 28.2)",
+   "see Part 4 (section 28.2)",
+   "Part 0 §0.10: section 28 is in Part 4, not Part 5"
+  ],
+  [
+   "uvx ty check src/         # Astral, ~10-60× faster than mypy. Beta as of 2026.",
+   "uvx ty check src/         # Astral, ~10-60× faster than mypy. Stable: 1.0 came out on 1 December 2026.",
+   "Part 2 §15.6: ty 1.0 (first stable release) shipped on 2026-12-01"
+  ],
+  [
+   "<tr><td><code>ty</code></td><td>Beta</td>",
+   "<tr><td><code>ty</code></td><td>Stable since 1.0 (December 2026)</td>",
+   "Part 2 §15.6"
+  ],
+  [
+   "But it is still beta, with lower typing-spec conformance than pyrefly.</p>",
+   "It was in beta until December 2026; the 1.0 release is the first one Astral recommends for production, and its typing-spec conformance improved a lot on the way there (by Astral's own tests).</p>",
+   "Part 2 §15.6"
+  ],
+  [
+   "<p>Use <strong>pyright</strong> today; watch <code>ty</code> for its 1.0.</p>",
+   "<p>Use <strong>pyright</strong> if your editor already runs it. <code>ty</code> reached 1.0 in December 2026, so it is now a reasonable default when you already use <code>uv</code> and <code>ruff</code>.</p>",
+   "Part 2 §15.6: the advice was written while ty was in beta"
+  ],
+  [
+   "<text x=\"426\" y=\"162\" class=\"q-s\">(ty: fastest, beta)</text>",
+   "<text x=\"426\" y=\"162\" class=\"q-s\">(ty: fastest, 1.0 in Dec)</text>",
+   "Part 4 §28 chart label"
+  ],
+  [
+   "uvx ty check src/       # fastest; beta</code>",
+   "uvx ty check src/       # fastest; stable since December 2026</code>",
+   "Part 4 §28.2"
+  ],
+  [
+   "<p>Referring to a type that is not defined yet needs quotes, or a <code>__future__</code> import.</p>",
+   "<p>Referring to a type that is not defined yet needs quotes, or a <code>__future__</code> import. That is true up to Python 3.13; from 3.14 annotations are evaluated lazily, so the plain name works without either.</p>",
+   "Part 2 §15.5: Python 3.14 evaluates annotations lazily (PEP 649/749)"
+  ],
+  [
+   "<p>This forks four independent processes. Plan for the consequences:</p>",
+   "<p>This starts four independent processes. Plan for the consequences:</p>",
+   "Part 3 §23.3: uvicorn spawns its workers; each imports the app (and loads the model) on its own, which is what the paragraph goes on to describe"
+  ],
+  [
+   "<div class=\"read\"><p>When a Claude call fails, also log Anthropic's request id so their support can trace it end to end:</p></div>",
+   "<div class=\"read\"><p>Also log Anthropic's request id so their support can trace a call end to end. A successful response carries it as <code>response._request_id</code>; when the call fails, read it from the exception:</p></div>",
+   "Part 4 §26.7: on a failed call there is no response object; the id is on the exception"
+  ],
+  [
+   "<pre><code class=\"py\">log.error(\"anthropic call failed request_id=%s\", response._request_id)</code></pre>",
+   "<pre><code class=\"py\">try:\n    response = await client.messages.create(...)\nexcept anthropic.APIStatusError as exc:\n    log.error(\"anthropic call failed request_id=%s\", exc.request_id)\n    raise</code></pre>",
+   "Part 4 §26.7"
+  ]
+ ],
+ "hero": {
+  "h1": "写给 Agent 开发者的 Python",
+  "lede": "给会 JS/TS 的前端开发者：搭一个 Python Agent 后端要用到的语言、类型、异步、错误处理、安全、性能，以及 2026 年的 Agent 写法。每个概念讲两遍，一遍 Python，一遍你已经会的 JS/TS；机制用图比用字清楚的地方都配了图。",
+  "how": "<ul><li><b>第一次按顺序读</b>：第 0–2 部分是语言本身，第 3 部分（异步）是前端转后端最大的思维转变，第 4–6 部分让服务能上生产，第 7 部分开始写 Agent，第 9 部分把它发布出去。</li><li><b>中文怎么用</b>：标题和目录是中英双语；每章开头的「本章要点」是中文总结，正文、代码和图保留英文原文，方便同时练技术英语。右上角可以切到纯英文。</li><li><b>边学边记</b>：每章标题右边可以「标记已学」，左侧目录会显示进度；搜索框能搜标题和正文。</li></ul>"
+ },
+ "parts": {
+  "0": {
+   "t": "环境与工具链",
+   "d": "一个 uv 就顶替了 JS 里的 nvm + npm + npx。这一部分把一个 FastAPI Agent 服务从空机器带到能打开 /docs 页面，并说明每个文件、每个进程的位置。"
+  },
+  "1": {
+   "t": "核心语言",
+   "d": "日常读写 Python 需要的全部语法，都对照你已经会的 JavaScript 来讲：包、切片、四种容器、推导式、真值规则、类、装饰器、with、可变性的坑、生成器。它们是每个 Agent 后端底下的零件。"
+  },
+  "2": {
+   "t": "类型与数据建模",
+   "d": "类型标注是给人和工具看的，运行时不检查；真正的校验靠 Pydantic。这一部分讲清什么时候用 dataclass、Pydantic、TypedDict、Enum，以及为什么文档字符串在 Agent 代码里就是提示词。"
+  },
+  "3": {
+   "t": "异步与并发",
+   "d": "前端转后端最大的思维转变：调用 async 函数并不会开始执行；await 不等于并发；阻塞事件循环会冻住整个服务。这里的内容决定服务能同时扛 5 个用户还是 500 个。"
+  },
+  "4": {
+   "t": "错误、日志、测试与工具链",
+   "d": "让服务出了问题能看懂、能定位、能回归：异常怎么分类和包装，日志怎么打，怎么用假的模型回复测试 Agent 循环，以及 ruff、类型检查、pre-commit 这条质量流水线。"
+  },
+  "5": {
+   "t": "安全",
+   "d": "Agent 后端会读任何人写的文字，让模型决定做什么，然后真的去执行。每个工具都是普通 CRUD 应用没有的攻击面。"
+  },
+  "6": {
+   "t": "性能",
+   "d": "时间几乎都花在等网络上：Claude 一次调用 1–10 秒，embedding 约 200 毫秒。优化的重点是让等待重叠、缓存和不阻塞，而不是改写循环。"
+  },
+  "7": {
+   "t": "构建 Agent",
+   "d": "2024 年以来最大的变化：不再手写 Agent 循环。SDK 的 tool runner、MCP 和带类型的 Agent 框架接手了它。"
+  },
+  "8": {
+   "t": "速查与下一步",
+   "d": "Python 与 JS/TS 的对照表（重点看「注意」那一列），以及一条从易到难的实践路线。"
+  },
+  "9": {
+   "t": "部署与发布",
+   "d": "把服务做成一个镜像，跑成多个副本，安全地发布新版本并且能回滚，发布之后盯住延迟、错误和成本。"
+  }
+ },
+ "ch": {
+  "s00": {
+   "t": "项目搭建：从空机器到服务跑起来",
+   "s": "uv 一个工具顶替 pyenv、venv、pip 和 pip-tools，相当于把 nvm + npm + npx 合成一个。",
+   "g": [
+    "新项目直接用 uv：<code>uv add</code> 加依赖，<code>uv sync</code> 按锁文件安装，<code>uv run</code> 运行，不用再手动激活虚拟环境。",
+    "<code>pyproject.toml</code> 相当于 <code>package.json</code>，<code>uv.lock</code> 相当于 <code>package-lock.json</code>，两个都要提交；<code>.venv/</code> 和 <code>.env</code> 不提交。",
+    "选 Python 版本先看机器学习依赖有没有对应的 wheel，不是越新越好（版本状态已按 2026 年 12 月更新：3.15 已是最新稳定版）。",
+    "<code>uvicorn src.main:app</code> 的前半段是模块路径，后半段是变量名；开发加 <code>--reload</code>，生产用多进程或多副本。"
+   ],
+   "l": [
+    "uv：一个工具管全部",
+    "选哪个 Python 版本",
+    "pyproject.toml：项目清单",
+    "老路子：pip 和 requirements.txt",
+    "虚拟环境（现在基本不用管）",
+    ".env：环境变量与密钥",
+    "uvicorn：ASGI 服务器",
+    "Docker：跑向量数据库",
+    "完整搭建流程",
+    "工具对照表"
+   ]
+  },
+  "s01": {
+   "t": "项目结构：包与 <code>__init__.py</code>",
+   "s": "文件夹里放一个 <code>__init__.py</code>，它才是能被 import 的包。",
+   "g": [
+    "import 路径里的每个点都对应一个包，Python 会沿路执行各层的 <code>__init__.py</code>。",
+    "在 <code>__init__.py</code> 里重新导出，调用方就能写更短的 import，作用类似 <code>index.ts</code>。",
+    "空的 <code>__init__.py</code> 完全没问题；包不大时写完整路径更清楚。"
+   ],
+   "l": []
+  },
+  "s02": {
+   "t": "变量与类型",
+   "s": "动态类型；类型标注可选但强烈建议写，运行时没人检查，除非用 Pydantic 这类校验器。",
+   "g": [
+    "没有 <code>const</code>：全大写只是「别改」的约定；真要不可变，用 tuple、frozen dataclass 或 <code>typing.Final</code>。",
+    "<code>int</code> 是任意精度，不会溢出；<code>float</code> 和 JS 的 number 一样是 IEEE 754。",
+    "<code>None</code> 只有一个，对应 JS 的 <code>null</code> 和 <code>undefined</code> 两个。",
+    "<code>/</code> 永远得到 float，整除用 <code>//</code>。"
+   ],
+   "l": [
+    "两个数字上的坑"
+   ]
+  },
+  "s03": {
+   "t": "f-string：Python 的模板字符串",
+   "s": "<code>f\"…{x}…\"</code> 就是 JS 的模板字符串；系统提示词通常就是一个很大的多行 f-string。",
+   "g": [
+    "别把未处理的用户输入直接拼进能冒充指令的位置（提示注入见第 29 章）。",
+    "3.14 的 t-string 写法相同，但得到的是 Template 对象：字面部分和插值分开保存，库才有机会对插值做转义。",
+    "t-string 现在先认识，等生态跟上再用。"
+   ],
+   "l": [
+    "t-string：延迟插值（3.14+）"
+   ]
+  },
+  "s04": {
+   "t": "函数：def、默认值、<code>*args</code>、<code>**kwargs</code>",
+   "s": "参数可以有默认值、可以按名字传；<code>*args</code> / <code>**kwargs</code> 对应 JS 的 rest 参数和展开。",
+   "g": [
+    "<code>*args</code> 收成 tuple，<code>**kwargs</code> 收成 dict；调用时加星号则是把集合展开。",
+    "参数列表里单独一个 <code>*</code>，它后面的参数必须按关键字传；可选项多的函数用它，调用处就不会变成一串看不懂的位置参数。",
+    "函数是对象：能赋值，能放进 dict。Agent 就是用「名字 → 函数」的表找到模型要调用的工具。",
+    "lambda 只能写一个表达式，主要用在 <code>sorted</code> / <code>min</code> / <code>max</code> 的 <code>key=</code>；再长就写 def。"
+   ],
+   "l": [
+    "<code>*args</code> 和 <code>**kwargs</code>",
+    "只能按关键字传的参数",
+    "函数也是对象",
+    "lambda（以及为什么很少需要）"
+   ]
+  },
+  "s05": {
+   "t": "字符串、切片与下标",
+   "s": "切片 <code>seq[start:stop:step]</code> 到处都在用：含头不含尾，每一段都可以省略。",
+   "g": [
+    "把下标想成栅栏的桩子而不是格子：<code>s[a:b]</code> 是两根桩子之间的内容；负数从末尾数，所以 <code>[-5:]</code> 是最后五个。",
+    "<code>sep.join(list)</code> 的写法和 JS 是反的，拼接检索到的文档就靠它。",
+    "字符串不可变，只能生成新的；<code>str</code> 和 <code>bytes</code> 不能混着拼，上传文件和 SSE 帧里拿到的是 bytes。"
+   ],
+   "l": [
+    "切片语法",
+    "真正常用的字符串方法",
+    "字符串不可变",
+    "str 与 bytes"
+   ]
+  },
+  "s06": {
+   "t": "四种容器：list、tuple、dict、set",
+   "s": "选对容器，是写出地道 Python 的大半功夫。",
+   "g": [
+    "list 是默认选择；tuple 不可变，所以能当 dict 的键；set 无序、去重、查找快；dict 的键唯一。",
+    "<code>items.sort()</code> 原地排序并返回 <code>None</code>，想拿到结果用 <code>sorted(items)</code>。",
+    "<code>d.get(key, default)</code> 相当于 <code>?.</code> 加 <code>??</code>，键不存在时不抛错。",
+    "在循环里写 <code>if x in 长列表</code>，就该换成 set。",
+    "<code>defaultdict</code>、<code>Counter</code>、<code>deque</code> 能省掉很多手写样板。"
+   ],
+   "l": [
+    "list",
+    "tuple：不可变的「记录」",
+    "dict",
+    "set：去重与快速查找",
+    "常用的内置函数",
+    "collections：标准库里的加强版"
+   ]
+  },
+  "s07": {
+   "t": "推导式与生成器表达式",
+   "s": "推导式用一个表达式从可迭代对象造出集合，替代 <code>.filter().map()</code> 链。",
+   "g": [
+    "从中间往外读：先 <code>for</code>，再 <code>if</code> 过滤，写在最前面的表达式最后才算。",
+    "把 <code>[ ]</code> 换成 <code>( )</code> 就是惰性的生成器表达式：一次只产出一个值，不占整块内存。",
+    "结果直接喂给 <code>sum</code> / <code>any</code> / <code>all</code> / <code>join</code> 或 for 循环，用生成器；要下标、要遍历两次或要 <code>len()</code>，用列表。",
+    "一两行写不下，就老老实实写循环。"
+   ],
+   "l": [
+    "列表推导式",
+    "字典和集合推导式",
+    "生成器表达式：惰性版本",
+    "什么时候不该用推导式"
+   ]
+  },
+  "s08": {
+   "t": "流程控制、真值与 None",
+   "s": "语法大多能从 JS 猜出来，差别集中在真值规则和 <code>None</code> 的判断上。",
+   "g": [
+    "空 list、空 dict、空字符串在 Python 里是假值；在 JS 里空数组和空对象是真值，移植逻辑时最容易在这里出错。",
+    "判断 <code>None</code> 用 <code>is None</code>，不用 <code>==</code>：<code>==</code> 比内容，<code>is</code> 比是不是同一个对象。",
+    "<code>or</code> / <code>and</code> 返回的是操作数本身；没有 <code>??</code>，要写 <code>default if x is None else x</code>。",
+    "缩进就是代码块；是 <code>elif</code> 不是 <code>else if</code>；<code>match</code> 需要 3.10+。"
+   ],
+   "l": [
+    "if / elif / else",
+    "循环与 for/else",
+    "match：结构化模式匹配（3.10+）",
+    "真值规则",
+    "<code>is</code> 与 <code>==</code>，以及 None 的判断",
+    "把 or / and 当表达式用",
+    "海象运算符 <code>:=</code>"
+   ]
+  },
+  "s09": {
+   "t": "类、self 与双下划线方法",
+   "s": "和 JS 的 class 很像，但 <code>self</code> 必须显式写，没有 <code>new</code>，也没有真正的私有成员。",
+   "g": [
+    "每个实例方法的第一个参数都是 <code>self</code>，漏写会报「多传了一个参数」。",
+    "<code>_x</code> 只是约定的「内部使用」，<code>__x</code> 会被改名，但都拦不住访问。",
+    "双下划线方法是接入语法的钩子：<code>__init__</code>、<code>__repr__</code>、<code>__eq__</code>、<code>__len__</code>、<code>__enter__</code> / <code>__exit__</code> 等。",
+    "<code>Protocol</code> 是结构化接口：只要有签名相同的方法就算实现，不需要继承。换 embedding 实现、写测试替身都靠它。"
+   ],
+   "l": [
+    "双下划线方法",
+    "继承",
+    "鸭子类型与 Protocol"
+   ]
+  },
+  "s10": {
+   "t": "装饰器",
+   "s": "装饰器是一个包住函数或类、给它加行为的函数；把 <code>@tool</code> 写在 <code>def f</code> 上面，就等于 <code>f = tool(f)</code>。",
+   "g": [
+    "Agent 代码里常见的有 <code>@tool</code>、<code>@dataclass</code>、<code>@property</code>、<code>@staticmethod</code>、<code>@router.post</code>。",
+    "自己写装饰器一定加 <code>@functools.wraps(fn)</code>，否则原函数的名字和文档字符串会丢，而 <code>@tool</code> 正是靠文档字符串告诉模型这个工具是干什么的。",
+    "带参数的装饰器要多套一层函数。",
+    "别给 LLM 客户端再包一层重试：官方 SDK 默认已经对 429 和 5xx 重试 2 次。"
+   ],
+   "l": [
+    "Agent 代码里会遇到的装饰器",
+    "自己写一个",
+    "带参数的装饰器"
+   ]
+  },
+  "s11": {
+   "t": "上下文管理器：with 语句",
+   "s": "<code>with</code> 保证收尾一定执行，哪怕中途抛了异常；打开文件、锁、连接都应该用它。",
+   "g": [
+    "正常结束和抛异常这两条路，都会经过 <code>__exit__</code>。",
+    "异步资源用 <code>async with</code>；但别每个请求新建一个 <code>httpx.AsyncClient</code>，那样连接池就白费了。",
+    "用 <code>@contextmanager</code> / <code>@asynccontextmanager</code> 加一个 <code>yield</code>，就能自己写一个。",
+    "FastAPI 的 lifespan 是包住整个应用的上下文管理器：模型和连接池在启动时建一次，关闭时释放。"
+   ],
+   "l": [
+    "同时管理多个资源",
+    "异步上下文管理器",
+    "自己写一个",
+    "FastAPI lifespan：启动与关闭"
+   ]
+  },
+  "s12": {
+   "t": "模块、导入与 <code>__main__</code>",
+   "s": "Python 没有 export：模块顶层的名字都能被导入，下划线开头只是约定为内部使用。",
+   "g": [
+    "延迟导入（写在函数里）有两个正当理由：可选依赖，以及加载很慢的重型库；代价是第一次调用要等。",
+    "导入即执行：模块顶层语句在首次 import 时运行一次，所以模块级的模型加载每个进程只发生一次，但也会让导入变慢。",
+    "<code>if __name__ == \"__main__\":</code> 让文件既能直接运行，又能被别人导入而不触发脚本逻辑。"
+   ],
+   "l": [
+    "为什么会有延迟导入",
+    "导入的时候代码就在执行",
+    "<code>if __name__ == \"__main__\"</code>"
+   ]
+  },
+  "s13": {
+   "t": "可变性、拷贝与四个经典陷阱",
+   "s": "四个坑的根源是同一件事：变量只是指向对象的名字，多个名字可以指向同一个对象。",
+   "g": [
+    "可变默认参数只在函数定义时创建一次，所有调用共用；改用 <code>None</code> 做哨兵，在函数体里新建。",
+    "赋值不拷贝；<code>.copy()</code>、<code>[:]</code>、<code>list()</code> 只拷一层，内层对象仍然共享，要彻底分开用 <code>copy.deepcopy</code>。",
+    "闭包捕获的是变量，不是当时的值；循环里造 lambda 要写 <code>lambda i=i: …</code>。",
+    "不要边遍历边删改同一个集合，用推导式生成新的。"
+   ],
+   "l": [
+    "可变默认参数：最有名的坑",
+    "赋值不等于拷贝",
+    "闭包的延迟绑定",
+    "边遍历边修改集合"
+   ]
+  },
+  "s14": {
+   "t": "迭代器、生成器与 yield",
+   "s": "<code>yield</code> 是暂停键：调用生成器函数时什么都不执行，每次 <code>next()</code> 才跑到下一个 <code>yield</code> 停住。",
+   "g": [
+    "生成器省内存：大文件可以一块一块读。它也是流式输出的基础，Agent 的 <code>run()</code> 通常是异步生成器，边生成边推给浏览器。",
+    "生成器只能消费一次，传给两个消费者，第二个会拿到空结果；需要多次使用，先 <code>list()</code> 存下来。",
+    "<code>itertools</code> 提供惰性工具：<code>islice</code>、<code>chain</code>、<code>batched</code>（3.12+，批量做 embedding 正好用）。"
+   ],
+   "l": [
+    "可迭代对象与迭代器",
+    "生成器函数",
+    "为什么生成器在这里很重要",
+    "生成器是一次性的",
+    "itertools"
+   ]
+  },
+  "s15": {
+   "t": "类型标注全览",
+   "s": "类型标注相当于 TypeScript 的类型，但 Python 运行时完全不看；它是给读代码的人、编辑器和类型检查器用的。",
+   "g": [
+    "想让值真的被校验，要用 Pydantic；类型检查器（pyright、mypy、ty）只在开发时报错。",
+    "<code>async def</code> 里用 <code>return</code>，标注返回值的类型；里面有 <code>yield</code>，标注 <code>AsyncIterator[T]</code>。",
+    "<code>Protocol</code> 就是 TS 的 interface：方法对得上就算实现。",
+    "类型检查器像 <code>tsc --noEmit</code> 一样跑；ty 已在 2026 年 12 月发布 1.0，存量代码上开严格模式要一个目录一个目录地来。"
+   ],
+   "l": [
+    "核心词汇",
+    "生成器和异步函数怎么标",
+    "泛型与 TypeVar",
+    "Protocol：结构化类型",
+    "前向引用",
+    "运行类型检查器"
+   ]
+  },
+  "s16": {
+   "t": "数据建模：dataclass、Pydantic、TypedDict、Enum 怎么选",
+   "s": "在边界上校验一次：从外面进来的数据用 Pydantic，自己代码里造出来的对象用便宜的 dataclass。",
+   "g": [
+    "<code>@dataclass</code> 不做运行时校验、几乎没有开销，适合内部值对象；可变默认值要写 <code>field(default_factory=list)</code>。",
+    "Pydantic 模型用在一切跨越信任边界的地方：HTTP 请求体、<code>.env</code>、模型生成的工具参数。",
+    "<code>TypedDict</code> 只是给别人传来的 dict 加类型提示；<code>NamedTuple</code> 适合小而不可变的返回值。",
+    "取值固定的东西（事件类型、状态、工具名）用 <code>Enum</code>，别用裸字符串。"
+   ],
+   "l": [
+    "@dataclass：轻量记录",
+    "Pydantic 模型：会校验的那个",
+    "TypedDict：给不是你创建的 dict 加类型",
+    "NamedTuple",
+    "Enum：封闭的常量集合"
+   ]
+  },
+  "s17": {
+   "t": "深入 Pydantic v2",
+   "s": "Pydantic 相当于 zod + class-validator + dotenv，也是 FastAPI 的地基。",
+   "g": [
+    "校验全部通过才拿得到对象，否则抛 <code>ValidationError</code> 并列出每个出错的字段，不会出现「半合法」的对象。",
+    "写 v2 的方法名：<code>model_dump</code>、<code>model_validate</code>、<code>field_validator</code>、<code>model_config</code>；老教程里的 v1 名字会有弃用警告。",
+    "配置用一个 <code>Settings()</code> 对象：缺变量或格式不对，在启动时就失败并指出字段；密钥字段用 <code>SecretStr</code>，打印和日志里只显示星号。",
+    "同一个 Pydantic 模型还能约束模型的输出：<code>messages.parse</code> 直接返回校验过的对象。"
+   ],
+   "l": [
+    "定义与校验",
+    "v1 → v2 方法改名",
+    "校验器",
+    "pydantic-settings：带类型的配置",
+    "密钥",
+    "用 Pydantic 拿结构化的模型输出"
+   ]
+  },
+  "s18": {
+   "t": "文档字符串：会改变运行时行为的文档",
+   "s": "文档字符串存在对象上，运行时读得到；<code>@tool</code> 把它原样发给模型当工具描述，所以它就是提示词。",
+   "g": [
+    "描述含糊，模型就会调错工具。要写清什么时候调用、什么时候不要调用、每个参数的单位和格式，至少三句话。",
+    "不要用全大写的「CRITICAL / MUST」吓唬模型，现在的模型会因此过度触发。",
+    "普通函数用 Google 风格或 NumPy 风格都行，保持一致；FastAPI 会把路由函数的文档字符串显示在 <code>/docs</code> 里。"
+   ],
+   "l": [
+    "怎么写管用的工具文档字符串",
+    "普通函数的文档字符串约定"
+   ]
+  },
+  "s19": {
+   "t": "那些看了会愣一下的语法",
+   "s": "几个小语法，各自对应一类真实的 bug。",
+   "g": [
+    "<code>...</code> 是真实存在的对象：可以当占位的函数体，在 Pydantic 里 <code>Field(...)</code> 表示必填。",
+    "正则一律写成 <code>r\"...\"</code>，否则 <code>\"\\b\"</code> 是退格符，模式悄悄就错了。",
+    "<code>pass</code> 和 <code>...</code> 都是「什么也不做」，<code>continue</code> 是跳到下一轮循环。",
+    "解包时带星号的名字拿走剩下的全部，而且可以放在任意位置。"
+   ],
+   "l": [
+    "<code>...</code>：Ellipsis 对象",
+    "<code>\"\"\"</code>：三引号",
+    "原始字符串 <code>r\"...\"</code>",
+    "带下划线的数字字面量",
+    "pass、<code>...</code> 与 continue",
+    "链式比较",
+    "赋值时解包"
+   ]
+  },
+  "s20": {
+   "t": "async / await：心智模型",
+   "s": "和 JS 是同一个思路：单线程事件循环，协程轮流执行；不同的是 Python 里循环要你自己启动。",
+   "g": [
+    "最大的区别：在 JS 里调用 async 函数它就开始跑了；在 Python 里只是得到一个协程对象，<code>await</code> 或建成 task 之后才执行。",
+    "漏写 <code>await</code> 不会报错：协程对象永远是真值，<code>if result:</code> 照样通过。开发时把 RuntimeWarning 设成错误就能抓到。",
+    "async 会向上传染：底层一个 async 调用，上面每一层调用者都得是 async。",
+    "FastAPI 里 <code>async def</code> 路由直接跑在事件循环上，普通 <code>def</code> 路由被放到线程里；最危险的是 <code>async def</code> 里调用阻塞函数。"
+   ],
+   "l": [
+    "和 JavaScript 最大的一处不同",
+    "有颜色的函数：async 会传染",
+    "在哪里 await：FastAPI 的规则"
+   ]
+  },
+  "s21": {
+   "t": "并发工具箱：gather、TaskGroup、超时、信号量",
+   "s": "<code>await</code> 只带来异步，不带来并发：连着 await 三次仍然是 200 + 200 + 200 = 600 毫秒。",
+   "g": [
+    "互不依赖的调用要同时发起：<code>asyncio.gather</code> 相当于 <code>Promise.all</code>；模型一次要求多个工具时并发执行，总耗时变成最慢的那一个。",
+    "新代码优先用 <code>TaskGroup</code>（3.11+）：一个任务失败，其余自动取消，错误合并成 ExceptionGroup，不留孤儿任务。",
+    "每个网络调用都要有超时。HTTP 库的超时是「每次读取」的，要硬性截止就在外面再包一层 <code>asyncio.timeout</code>；重试会把超时成倍放大。",
+    "扇出要用 <code>Semaphore</code> 限制同时进行的数量；后台任务要保存引用，否则可能被垃圾回收。"
+   ],
+   "l": [
+    "asyncio.gather：并发执行协程",
+    "asyncio.TaskGroup：结构化并发（3.11+）",
+    "超时",
+    "asyncio.Semaphore：限制并发数",
+    "「发出去不管」的正确做法",
+    "异步迭代与推导式",
+    "同步锁和异步锁不能混用"
+   ]
+  },
+  "s22": {
+   "t": "阻塞事件循环：后端头号 bug",
+   "s": "事件循环只有一个线程。协程里做 CPU 计算或同步 I/O，就走不到下一个 <code>await</code>，在它结束之前整个服务什么都不动。",
+   "g": [
+    "阻塞说的是工作在哪里跑，不是它有多慢：同样 200 毫秒，放在循环线程上冻住所有人，放到工作线程上谁也不影响。",
+    "常见元凶：<code>time.sleep</code>、<code>requests</code>、同步数据库驱动、本地模型推理。换成异步版本，或者用 <code>asyncio.to_thread</code> 挪到线程里。",
+    "默认线程池只有 <code>min(32, CPU 数 + 4)</code> 个线程；CPU 密集的 embedding 最好给一个大小明确的专用线程池。",
+    "排查方法：开 asyncio 调试模式，或者在重请求进行时访问 <code>/health</code>，它卡住就说明循环被阻塞了。"
+   ],
+   "l": [
+    "到底出了什么问题",
+    "解法：asyncio.to_thread",
+    "线程池开多大",
+    "怎么发现阻塞"
+   ]
+  },
+  "s23": {
+   "t": "线程、进程与 GIL",
+   "s": "GIL 让同一时刻只有一个线程在执行 Python 字节码：线程能让 I/O 并发，但纯 Python 的 CPU 计算不会变快。",
+   "g": [
+    "重要的例外：NumPy、PyTorch 这类 C 扩展在重计算时会释放 GIL，所以把 embedding 放进线程是真的并行。",
+    "按「在等什么」来选：等网络用协程；改不了的阻塞库用线程；要算好几秒的纯 Python 计算用进程。",
+    "<code>--workers N</code> 是 N 个独立进程：模型会加载 N 份，内存里的缓存和计数器互不共享，要共享的状态放 Redis 或数据库。",
+    "自由线程（无 GIL）的 Python 在 3.14 成为正式支持的可选构建，I/O 为主的 Agent 服务暂时用不上。"
+   ],
+   "l": [
+    "一段话讲清 GIL",
+    "自由线程 Python：GIL 正在退场",
+    "怎么选并发模型",
+    "<code>--workers</code> 与模块级状态"
+   ]
+  },
+  "s24": {
+   "t": "异步生成器与 SSE 流式输出",
+   "s": "流式输出是一串首尾相接的异步生成器：模型 → Agent 循环吐文本 → 路由包成 SSE 帧 → 浏览器读取。",
+   "g": [
+    "每个 SSE 帧以 <code>\\n\\n</code> 结尾；JSON 用 <code>ensure_ascii=False</code> 保住中文。",
+    "加响应头 <code>X-Accel-Buffering: no</code>，否则 nginx 会把整个响应攒完再发，这是「本地能流、线上不流」最常见的原因。",
+    "把结束标记放在 <code>finally</code> 里发，客户端才不会一直等；网络分片可能把一帧切成两半，客户端要按 <code>\\n\\n</code> 切分并保留剩余部分。",
+    "用户关掉页面后要停止生成，否则还在为没人看的回答花 token。"
+   ],
+   "l": [
+    "三层结构",
+    "第一层：Agent 循环产出文本",
+    "第二层：包成 SSE 帧",
+    "第三层：客户端",
+    "客户端断开",
+    "同一个生成器支持非流式模式"
+   ]
+  },
+  "s25": {
+   "t": "异常：层级、链接与自定义错误",
+   "s": "和 try/catch/finally 是同一个思路，多了两样：可以按类型写多个 <code>except</code>，还有一个只在没出错时执行的 <code>else</code>。",
+   "g": [
+    "<code>except</code> 从上到下匹配，子类也算命中，所以具体的类型写前面，兜底的 <code>except Exception</code> 放最后。",
+    "永久性错误（400、401）立刻失败并给出明确提示；暂时性错误（429、5xx）才值得重试，而且 SDK 已经替你重试了两次。",
+    "换一种异常类型重新抛出时，写 <code>raise X from exc</code> 保住根因。",
+    "显式捕获了 <code>CancelledError</code> 就必须重新抛出，否则任务取消和服务关闭都会出问题；不要把 <code>str(e)</code> 直接返回给客户端。"
+   ],
+   "l": [
+    "基础",
+    "捕获要具体，最具体的写最前",
+    "异常链：raise ... from",
+    "自定义异常类型",
+    "FastAPI 的错误处理",
+    "什么时候可以 except: pass",
+    "取消是特殊的"
+   ]
+  },
+  "s26": {
+   "t": "日志：别再用 print",
+   "s": "<code>print</code> 没有级别、没有时间、没有模块名，上了生产也关不掉。用标准库的 <code>logging</code>。",
+   "g": [
+    "每个模块顶部写 <code>log = logging.getLogger(__name__)</code>，日志就自带来源，还能按子系统调级别。",
+    "用 <code>%s</code> 占位符，不要用 f-string：级别没开时根本不拼字符串，日志平台也能把相同模板归到一起。",
+    "在 <code>except</code> 里用 <code>log.exception</code>，带上完整堆栈。",
+    "不记密钥，不记完整的用户消息和检索内容；记 ID 和数量。给每个请求一个 request id，用 <code>ContextVar</code> 带到每一行日志。"
+   ],
+   "l": [
+    "配置",
+    "日志级别",
+    "用惰性的 %s 格式，不用 f-string",
+    "记录异常",
+    "绝不把密钥打进日志",
+    "结构化日志",
+    "请求关联 ID"
+   ]
+  },
+  "s27": {
+   "t": "用 pytest 做测试",
+   "s": "pytest 加 pytest-asyncio 是标准组合，相当于你现在用的 Jest 或 Vitest。",
+   "g": [
+    "直接写 <code>assert</code>，失败时 pytest 会把两边的值都打印出来。",
+    "fixture 是 pytest 的依赖注入：<code>yield</code> 之前是准备，之后是清理，测试函数把它的名字写成参数就能用。",
+    "测试不能真的去调模型 API：用 <code>AsyncMock</code> 的 <code>side_effect</code> 按顺序给出多轮回复，其余代码（工具分发、结果配对、流式循环）保持真实。",
+    "模型的措辞没法断言，测它周围确定性的部分：护栏、工具、token 预算、schema、循环上限。每修一个 bug，补一条回归测试。"
+   ],
+   "l": [
+    "基础",
+    "测试异步代码",
+    "fixture：pytest 的依赖注入",
+    "参数化测试",
+    "模拟大模型",
+    "测试 FastAPI 接口",
+    "Agent 服务该测什么",
+    "覆盖率"
+   ]
+  },
+  "s28": {
+   "t": "代码质量工具：ruff、类型检查、pre-commit",
+   "s": "对应你熟悉的 ESLint / Prettier / tsc / husky 流水线，只是工具更少。",
+   "g": [
+    "ruff 一个工具同时做 lint 和格式化。",
+    "保留 <code>ASYNC</code> 和 <code>S</code> 两组规则：前者抓 async 函数里的阻塞调用，后者抓 <code>eval</code>、<code>shell=True</code>、硬编码密码。",
+    "pre-commit 钩子在提交之前拦住泄露的密钥；CI 里再跑 <code>pip-audit</code> 和 detect-secrets。"
+   ],
+   "l": [
+    "ruff：lint 和格式化二合一",
+    "类型检查",
+    "pre-commit 钩子",
+    "依赖与密钥扫描"
+   ]
+  },
+  "s29": {
+   "t": "Agent 后端的安全",
+   "s": "模型的输出就是用户输入：工具参数、文件名、URL、user_id，在你的代码校验之前都不可信。",
+   "g": [
+    "绝不对不可信输入用 <code>eval</code> / <code>exec</code> / <code>pickle</code>；要计算就用 AST 白名单，再限制输入长度和指数大小。白名单靠得住，黑名单几分钟就被绕过。",
+    "提示注入靠架构来防，不靠正则检测：工具最小权限，检索内容明确标成「数据」，不可逆的操作要人确认，工具参数单独校验，提示词里不放密钥。",
+    "先解析再判断：路径 <code>resolve()</code> 之后再检查是否还在上传目录里；URL 做完 DNS 解析再判断是不是内网地址，每次重定向都要重新检查。",
+    "详细错误写日志，给调用方只返回稳定的错误码；多租户过滤条件必须写在向量查询里，而且 <code>user_id</code> 要来自认证信息而不是请求体。",
+    "LLM 接口是「刷钱」型 DoS 的目标：按用户限流，限制循环次数和上下文，对 token 异常值告警。"
+   ],
+   "l": [
+    "绝不 eval / exec 不可信输入",
+    "命令注入",
+    "提示注入",
+    "文件上传里的路径穿越",
+    "抓取类工具的 SSRF",
+    "密钥管理",
+    "错误信息不要泄露内部细节",
+    "CORS 与认证",
+    "向量库里的多租户隔离",
+    "正则安全（ReDoS）与误匹配",
+    "限流与成本控制",
+    "依赖供应链",
+    "Agent 服务安全检查清单"
+   ]
+  },
+  "s30": {
+   "t": "Agent 后端的性能",
+   "s": "先测量再优化。延迟几乎全在网络等待上，两次调用之间的 Python 代码只有几毫秒。",
+   "g": [
+    "先给每个阶段加计时日志，用 <code>time.perf_counter()</code>；线上进程用 py-spy，不用重启。",
+    "HTTP、LLM、向量库的客户端每个进程只建一个，每次调用能省 50–200 毫秒。",
+    "互不依赖的 I/O 同时发起；灌库时 embedding 按批做；阻塞调用挪进线程。",
+    "提示词缓存是最大的成本杠杆：稳定的内容放前面，易变的（按用户、按轮次的）放在断点之后，否则前缀每次都不同，什么也缓存不上。",
+    "<code>len // 4</code> 只是粗略估算，中文和代码会差很多；要准确数字用 <code>count_tokens</code> 和返回的 usage，别用 tiktoken。"
+   ],
+   "l": [
+    "先测量",
+    "复用客户端和连接",
+    "让互不依赖的 I/O 重叠",
+    "批量做 embedding",
+    "缓存重复的东西",
+    "拼接字符串",
+    "数据结构的选择",
+    "token 统计：估算与精确计数",
+    "流式输出也是性能特性",
+    "按任务选合适的模型",
+    "部署形态",
+    "Agent 服务性能检查清单"
+   ]
+  },
+  "s31": {
+   "t": "现代 Agent 写法",
+   "s": "从上往下选，不得已才往下走：大多数「Agent」需求，其实一次调用加一个 schema 就够了。",
+   "g": [
+    "所有框架共享同一个想法：工具就是带类型标注和文档字符串的普通函数，装饰器把它变成模型看到的 JSON schema。",
+    "循环交给 tool runner；三条规则任何写法都要守：每个 <code>tool_use</code> 都要有对应的 <code>tool_result</code> 并放在同一条消息里，并行的工具调用要并发执行，工具出错要作为数据（<code>is_error</code>）返回而不是抛异常。",
+    "工具要给多个应用用，就做成 MCP 服务器（Python SDK v2 里的类叫 <code>MCPServer</code>）；第三方 MCP 服务器要像带文件权限的 npm 依赖一样对待。",
+    "用 schema 代替字符串解析：<code>messages.parse</code> 加 Pydantic 模型。",
+    "框架按是否需要持久化来选：流程基本线性用 Pydantic AI；需要检查点、回放、人工审批用 LangGraph。"
+   ],
+   "l": [
+    "全景：该用哪一个",
+    "模式：工具就是带类型和文档字符串的函数",
+    "模式：别手写循环，用 tool runner",
+    "模式：MCP，工具集成的标准",
+    "模式：用结构化输出代替解析",
+    "模式：Pydantic AI，适合带类型的线性流程",
+    "模式：LangGraph，适合有状态、可持久化的流程",
+    "模式：流式输出",
+    "模式：有意识地管理上下文",
+    "模式：思考与 effort",
+    "新增一个工具的检查清单",
+    "把手写的循环对应到现在的技术栈"
+   ]
+  },
+  "s32": {
+   "t": "Python 与 JS/TS 速查对照表",
+   "s": "六张表，一个主题一张。大多数对照是机械的，真正要看的是「注意」那一列：看起来等价、行为却不同的地方。",
+   "g": [
+    "<code>x or \"default\"</code> 不是 <code>??</code>：<code>0</code> 和空字符串也会被换成默认值，要写 <code>is None</code> 判断。",
+    "<code>sep.join(list)</code> 分隔符在前；<code>sorted(xs, key=f)</code> 传的是取键函数，不是比较函数。",
+    "<code>TypedDict</code> 和 <code>@dataclass</code> 像 TS 的 interface，运行时不检查；<code>BaseModel</code> 像 zod，会真的校验。"
+   ],
+   "l": [
+    "语法",
+    "类型与结构",
+    "容器与迭代",
+    "类、模块与错误",
+    "并发",
+    "工具链"
+   ]
+  },
+  "s33": {
+   "t": "下一步学什么",
+   "s": "框架故意放在最后：前七步学的正是框架替你藏起来的东西，这样到第八步你才看得出它什么时候做错了。",
+   "g": [
+    "建议顺序：uv 搭环境 → 一次调用加一个 schema → 用 tool runner 加一个工具 → 故意阻塞一次事件循环 → 改成 MCP 服务器 → 加流式 → 用假模型写测试 → 最后才上框架。",
+    "接下来最值得学的：MCP、评测、结构化输出、提示词缓存。",
+    "整份文档浓缩成七条，见本章最后一节。"
+   ],
+   "l": [
+    "一条实用的学习路线",
+    "值得接着学的概念",
+    "参考资料",
+    "精简版：七件事"
+   ]
+  },
+  "summary": {
+   "t": "一句话总结",
+   "en": "In one sentence",
+   "s": "语法两周能补上，决定服务能不能上线的是三件事。",
+   "g": [
+    "别阻塞事件循环。",
+    "在边界上做校验。",
+    "把模型输出当成不可信输入。"
+   ],
+   "l": []
+  },
+  "s34": {
+   "t": "部署与发布",
+   "s": "五件事：用锁文件构建一个不可变镜像，推到镜像仓库，在负载均衡后面跑 N 个相同副本，安全发布并留好退路，然后盯着运行情况（包括每个请求花了多少钱）。",
+   "g": [
+    "镜像：多阶段构建，先装依赖再拷代码，两个阶段用同一个 Python；直接启动 <code>.venv</code> 里的 uvicorn，<code>CMD</code> 用 JSON 数组形式，否则收不到 SIGTERM。",
+    "一个容器一个进程，靠加副本扩容；密钥由平台注入环境变量，缺配置就在启动时失败，滚动发布会自动停在那里。",
+    "SSE 上线要过每一跳：关缓冲、调大超时、每 15 秒发一次心跳，并且在预发环境经过真实代理链测试。",
+    "存活探针只回答「进程还在吗」，就绪探针只放「这个副本自己不能服务」的条件；共享依赖放进就绪探针，会让所有副本同时下线。",
+    "提示词、模型 ID、工具 schema 的改动都按发布对待：进 git、过评测、灰度放量、能回滚；换 embedding 模型要在旁边建新集合，验证后切别名。"
+   ],
+   "l": [
+    "对这个服务来说「部署」指什么",
+    "用 uv 做容器化",
+    "生产环境的配置与密钥",
+    "进程模型：加副本，不加 worker",
+    "生产环境里的 SSE",
+    "优雅关闭",
+    "健康检查：存活、就绪、启动",
+    "CI/CD 流水线",
+    "发布策略与回滚",
+    "发布提示词和模型的改动",
+    "向量库的数据迁移",
+    "发布之后要盯什么",
+    "发布检查清单"
+   ]
+  }
+ }
+}

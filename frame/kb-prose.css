@@ -1,0 +1,32 @@
+/* kb prose: the look of a topic written in Markdown (headings, text, tables, code, notes). Scoped to .kb-prose. */
+.kb-prose{font-size:15.5px;line-height:1.75}
+.kb-prose p{margin:10px 0;max-width:84ch}
+.kb-prose ul,.kb-prose ol{margin:8px 0 12px;padding-left:24px;max-width:84ch}
+.kb-prose li{margin:4px 0}
+.kb-prose h3.kb-h3{font:700 18px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans SC",sans-serif;margin:34px 0 8px;color:var(--ink)}
+.kb-prose h4{font:700 15.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;margin:22px 0 6px}
+.kb-prose a{color:var(--acc);text-underline-offset:3px}
+.kb-prose strong{color:var(--ink)}
+.kb-prose hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+.kb-prose code{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em;background:var(--sunk);padding:1px 5px;border-radius:5px}
+.kb-prose pre{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:13px 16px;overflow-x:auto;font:12.8px/1.6 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;margin:12px 0;tab-size:4;color:var(--ink)}
+.kb-prose pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.kb-prose pre.kb-diagram{line-height:1.28;background:var(--sunk)}
+.kb-prose pre.kb-out{background:var(--sunk);color:var(--ink-2)}
+.kb-prose .kb-lang-tag{display:block;font:600 11px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 4px -6px}
+.kb-prose .kb-scroll{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.kb-prose table{border-collapse:collapse;width:100%;font-size:13.5px}
+.kb-prose th,.kb-prose td{padding:7px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.kb-prose th{background:var(--sunk);font-weight:700;white-space:nowrap}
+.kb-prose tr:last-child td{border-bottom:0}
+.kb-prose td code{white-space:nowrap}
+.kb-prose blockquote{margin:14px 0;padding:10px 16px;border-left:4px solid var(--core);background:var(--core-bg);border-radius:0 10px 10px 0;max-width:86ch}
+.kb-prose blockquote p{margin:4px 0}
+.kb-prose li.kb-task{list-style:none;margin-left:-20px}
+.kb-prose li.kb-task::before{content:"☐";margin-right:8px;color:var(--muted)}
+.kb-prose .h-k,.kb-prose .h-kd,.kb-prose .h-kn,.kb-prose .h-kr,.kb-prose .h-kc,.kb-prose .h-kp,.kb-prose .h-ow{color:var(--core);font-weight:500}
+.kb-prose .h-kt,.kb-prose .h-nb,.kb-prose .h-nc{color:var(--model)}
+.kb-prose .h-s,.kb-prose .h-s1,.kb-prose .h-s2,.kb-prose .h-sb,.kb-prose .h-sd,.kb-prose .h-se,.kb-prose .h-sx,.kb-prose .h-sa{color:var(--exec)}
+.kb-prose .h-m,.kb-prose .h-mi,.kb-prose .h-mf,.kb-prose .h-mh,.kb-prose .h-il{color:var(--data)}
+.kb-prose .h-c,.kb-prose .h-c1,.kb-prose .h-cm,.kb-prose .h-cs,.kb-prose .h-ch{color:var(--muted);font-style:italic}
+.kb-prose .h-nf,.kb-prose .h-nv{color:var(--kernel)}

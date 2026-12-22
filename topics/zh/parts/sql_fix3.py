@@ -1,0 +1,17 @@
+D = {'fix': [
+ ["> One more: reasoning models emit **thinking tokens**, billed at the output rate but reported *separately* —\n> they are not inside `output_tokens`. If you support such a model, that is a fifth column.",
+  "> One more: reasoning models emit **thinking tokens**, billed at the output rate. Whether they are already\n> inside the output count depends on the provider: Anthropic and OpenAI include them in the output total\n> (OpenAI also reports them as a separate detail), while Gemini reports them as a separate count. Check\n> before you add anything up, and store the breakdown in a fifth column when your provider gives one.",
+  "Part 18 field 5: with the Claude API (the models in this dataset) thinking tokens are part of output_tokens; the old sentence said they never are"],
+ ["within one request, that cache tokens are priced 12× apart from fresh ones, that a boolean cannot survive a",
+  "within one request, that cached tokens cost a tenth of fresh ones to read and 1.25× to write, that a boolean cannot survive a",
+  "Part 22: '12× apart from fresh ones' matched neither ratio in Part 18 (0.1× read, 1.25× write)"],
+ ["a provider's tool ID is only unique within one request, that cache tokens are priced 12× apart from fresh\nones, that a boolean cannot survive a crash",
+  "a provider's tool ID is only unique within one request, that cached tokens cost a tenth of fresh ones to read\nand 1.25× to write, that a boolean cannot survive a crash",
+  "Part 27: same wording as Part 22"],
+ ["That is *one request* to the user and *two turns* in the data — which\n   is why `turns.seq` exists.",
+  "That is *one request* to the user and *two turns* in the data — which\n   is why `turns.seq` exists. (Turn 4 has no user message of its own: it is the agent carrying on after turn 3\n   ended. So in this dataset a turn is one uninterrupted run of the agent; a request usually maps to exactly\n   one turn, and session 3 is the exception.)",
+  "Part 1: the turns table is defined as 'one user request', yet session 3 has two turns for one request; the note says how to read it"],
+ ["**The turn is the unit a user thinks of as \"one request\", so it is the unit you\nbill.**",
+  "**The turn is the closest unit to what a user thinks of as \"one request\", so it is the unit you\nbill.** (Session 3 is the exception from Part 1: one request that ran as two turns, billed as two rows.)",
+  "Part 18: same point as the Part 1 note"],
+]}

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 8 · Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>.toc .n { min-width: 3.3em; }</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html">3 Async</a><a href="part-4.html">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html">6 Performance</a><a href="part-7.html">7 Agents</a><a href="part-8.html" aria-current="page">8 Reference</a><a href="part-9.html">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read">
+    <div class="eyebrow">Part 8 · Sections 32–33</div>
+    <h1>Reference</h1>
+    <p class="lede">The whole tutorial folded into lookup tables: the JS/TS you already write on one side, the Python you need on the other. Then a build-it-yourself path, what to study next, and the seven things to remember.</p>
+    <div class="legend">
+      <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+      <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+      <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+      <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+    </div>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><ol>
+      <li><a href="#s32"><span class="n">32</span>Quick comparison table</a></li>
+      <li><a href="#s32-1"><span class="n">32.1</span>Syntax</a></li>
+      <li><a href="#s32-2"><span class="n">32.2</span>Types and structures</a></li>
+      <li><a href="#s32-3"><span class="n">32.3</span>Collections and iteration</a></li>
+      <li><a href="#s32-4"><span class="n">32.4</span>Classes, modules, errors</a></li>
+      <li><a href="#s32-5"><span class="n">32.5</span>Concurrency</a></li>
+      <li><a href="#s32-6"><span class="n">32.6</span>Tooling</a></li>
+      <li><a href="#s33"><span class="n">33</span>Where to go next</a></li>
+      <li><a href="#s33-1"><span class="n">33.1</span>A practical learning sequence</a></li>
+      <li><a href="#s33-2"><span class="n">33.2</span>Concepts worth studying next</a></li>
+      <li><a href="#s33-3"><span class="n">33.3</span>Reference material</a></li>
+      <li><a href="#s33-4"><span class="n">33.4</span>The short version</a></li>
+      <li><a href="#summary"><span class="n">··</span>一句话总结 · 配套阅读</a></li>
+    </ol></nav>
+  </div>
+
+  <section id="s32">
+    <h2><span class="num">32</span>Quick comparison table</h2>
+    <div class="read">
+      <p>Six tables, one per theme. Read the left column as "what you type in Python", the middle as "what you would have typed in JS/TS", and the note for where the two quietly disagree. Start with the map below: one representative pair per area.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 576" style="min-width:880px" role="img"
+          aria-label="Translation map from JS and TypeScript to Python, one row per area. Syntax: x ?? default becomes x or default, and c ? a : b becomes a if c else b; note that or also treats 0 and the empty string as missing. Types: string or null becomes str | None, and a zod schema becomes a Pydantic BaseModel, which validates at runtime. Collections: map and filter become list comprehensions. Classes: this becomes self, which is explicit, and new Agent() becomes Agent() with no new. Errors and modules: throw new Error becomes raise ValueError, and import braces from y becomes from y import x; the with statement has no JS equivalent. Concurrency: Promise.all becomes asyncio.gather, AsyncLocalStorage becomes ContextVar, and TaskGroup has no JS equivalent. Tooling: nvm plus npm becomes uv, and eslint plus prettier becomes ruff.">
+          <defs><marker id="p8f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="32" class="q-s">Area</text><text x="184" y="32" class="q-t qe-u">JS / TS you know</text><text x="544" y="32" class="q-t qe-c">Python you write</text><text x="828" y="32" class="q-t">Watch for</text>
+          <!-- Syntax -->
+          <text x="22" y="80" class="q-t">Syntax</text><text x="22" y="98" class="q-s">operators</text>
+          <rect x="170" y="52" width="280" height="60" rx="10" class="u" stroke-width="1.3"/><text x="184" y="77" class="q-c">x ?? "default"</text><text x="184" y="97" class="q-c">c ? a : b</text>
+          <path d="M458 82 H 522" class="q-ar" marker-end="url(#p8f1a)"/><text x="490" y="73" class="q-s" text-anchor="middle">becomes</text>
+          <rect x="530" y="52" width="280" height="60" rx="10" class="c" stroke-width="1.3"/><text x="544" y="77" class="q-c">x or "default"</text><text x="544" y="97" class="q-c">a if c else b</text>
+          <text x="828" y="77" class="q-s">or treats 0 and ""</text><text x="828" y="95" class="q-s">as missing too</text>
+          <!-- Types -->
+          <text x="22" y="154" class="q-t">Types</text><text x="22" y="172" class="q-s">hints + models</text>
+          <rect x="170" y="126" width="280" height="60" rx="10" class="u" stroke-width="1.3"/><text x="184" y="151" class="q-c">string | null</text><text x="184" y="171" class="q-c">zod schema</text>
+          <path d="M458 156 H 522" class="q-ar" marker-end="url(#p8f1a)"/><text x="490" y="147" class="q-s" text-anchor="middle">becomes</text>
+          <rect x="530" y="126" width="280" height="60" rx="10" class="c" stroke-width="1.3"/><text x="544" y="151" class="q-c">str | None</text><text x="544" y="171" class="q-c">class M(BaseModel)</text>
+          <text x="828" y="151" class="q-s">Pydantic validates</text><text x="828" y="169" class="q-s">at runtime</text>
+          <!-- Collections -->
+          <text x="22" y="228" class="q-t">Collections</text><text x="22" y="246" class="q-s">iteration</text>
+          <rect x="170" y="200" width="280" height="60" rx="10" class="u" stroke-width="1.3"/><text x="184" y="225" class="q-c">xs.map(f)</text><text x="184" y="245" class="q-c">xs.filter(c)</text>
+          <path d="M458 230 H 522" class="q-ar" marker-end="url(#p8f1a)"/><text x="490" y="221" class="q-s" text-anchor="middle">becomes</text>
+          <rect x="530" y="200" width="280" height="60" rx="10" class="c" stroke-width="1.3"/><text x="544" y="225" class="q-c">[f(x) for x in xs]</text><text x="544" y="245" class="q-c">[x for x in xs if c]</text>
+          <text x="828" y="225" class="q-s">comprehensions,</text><text x="828" y="243" class="q-s">not method chains</text>
+          <!-- Classes -->
+          <text x="22" y="302" class="q-t">Classes</text><text x="22" y="320" class="q-s">objects</text>
+          <rect x="170" y="274" width="280" height="60" rx="10" class="u" stroke-width="1.3"/><text x="184" y="299" class="q-c">this.name</text><text x="184" y="319" class="q-c">new Agent()</text>
+          <path d="M458 304 H 522" class="q-ar" marker-end="url(#p8f1a)"/><text x="490" y="295" class="q-s" text-anchor="middle">becomes</text>
+          <rect x="530" y="274" width="280" height="60" rx="10" class="c" stroke-width="1.3"/><text x="544" y="299" class="q-c">self.name</text><text x="544" y="319" class="q-c">Agent()</text>
+          <text x="828" y="299" class="q-s">self is explicit;</text><text x="828" y="317" class="q-s">there is no new</text>
+          <!-- Errors -->
+          <text x="22" y="376" class="q-t">Errors</text><text x="22" y="394" class="q-s">+ modules</text>
+          <rect x="170" y="348" width="280" height="60" rx="10" class="u" stroke-width="1.3"/><text x="184" y="373" class="q-c">throw new Error(m)</text><text x="184" y="393" class="q-c">import { x } from 'y'</text>
+          <path d="M458 378 H 522" class="q-ar" marker-end="url(#p8f1a)"/><text x="490" y="369" class="q-s" text-anchor="middle">becomes</text>
+          <rect x="530" y="348" width="280" height="60" rx="10" class="c" stroke-width="1.3"/><text x="544" y="373" class="q-c">raise ValueError(m)</text><text x="544" y="393" class="q-c">from y import x</text>
+          <text x="828" y="373" class="q-s">with … as has</text><text x="828" y="391" class="q-s">no JS equivalent</text>
+          <!-- Concurrency -->
+          <text x="22" y="450" class="q-t">Concurrency</text><text x="22" y="468" class="q-s">asyncio</text>
+          <rect x="170" y="422" width="280" height="60" rx="10" class="u" stroke-width="1.3"/><text x="184" y="447" class="q-c">Promise.all([...])</text><text x="184" y="467" class="q-c">AsyncLocalStorage</text>
+          <path d="M458 452 H 522" class="q-ar" marker-end="url(#p8f1a)"/><text x="490" y="443" class="q-s" text-anchor="middle">becomes</text>
+          <rect x="530" y="422" width="280" height="60" rx="10" class="c" stroke-width="1.3"/><text x="544" y="447" class="q-c">asyncio.gather(...)</text><text x="544" y="467" class="q-c">ContextVar</text>
+          <text x="828" y="447" class="q-s">TaskGroup has</text><text x="828" y="465" class="q-s">no JS equivalent</text>
+          <!-- Tooling -->
+          <text x="22" y="524" class="q-t">Tooling</text><text x="22" y="542" class="q-s">the toolchain</text>
+          <rect x="170" y="496" width="280" height="60" rx="10" class="u" stroke-width="1.3"/><text x="184" y="521" class="q-c">nvm + npm</text><text x="184" y="541" class="q-c">eslint + prettier</text>
+          <path d="M458 526 H 522" class="q-ar" marker-end="url(#p8f1a)"/><text x="490" y="517" class="q-s" text-anchor="middle">becomes</text>
+          <rect x="530" y="496" width="280" height="60" rx="10" class="c" stroke-width="1.3"/><text x="544" y="521" class="q-c">uv</text><text x="544" y="541" class="q-c">ruff</text>
+          <text x="828" y="521" class="q-s">uv replaces pyenv,</text><text x="828" y="539" class="q-s">venv, pip, poetry</text>
+        </svg>
+      </div>
+      <figcaption><b>Most of the translation is mechanical.</b> The “Watch for” column is where it is not: those are the spots where code that looks equivalent behaves differently, and they are collected in the surprises grid in 32.1.</figcaption>
+    </figure>
+
+    <h3 id="s32-1">32.1 Syntax</h3>
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JS / TS</th><th>Note</th></tr></thead>
+      <tbody>
+      <tr><td><code>def fn():</code></td><td><code>function fn() {}</code></td><td></td></tr>
+      <tr><td><code>async def fn():</code></td><td><code>async function fn() {}</code></td><td>calling it does <b>not</b> start it</td></tr>
+      <tr><td><code>await fn()</code></td><td><code>await fn()</code></td><td>same</td></tr>
+      <tr><td><code>async for x in gen</code></td><td><code>for await (const x of gen)</code></td><td></td></tr>
+      <tr><td><code>yield</code> in <code>async def</code></td><td><code>yield</code> in <code>async function*</code></td><td>async generator</td></tr>
+      <tr><td><code>lambda x: x * 2</code></td><td><code>(x) =&gt; x * 2</code></td><td>one expression only</td></tr>
+      <tr><td><code>f"text {var}"</code></td><td><code>`text ${var}`</code></td><td>f-strings</td></tr>
+      <tr><td><code>"""multi-line"""</code></td><td><code>`multi-line`</code></td><td></td></tr>
+      <tr><td><code>r"\d+"</code></td><td><code>/\d+/</code> or <code>String.raw</code></td><td>raw string — use for regex</td></tr>
+      <tr><td><code>None</code></td><td><code>null</code> / <code>undefined</code></td><td>one value, not two</td></tr>
+      <tr><td><code>True</code> / <code>False</code></td><td><code>true</code> / <code>false</code></td><td>capitalised</td></tr>
+      <tr><td><code>x is None</code></td><td><code>x === null</code></td><td>use <code>is</code>, not <code>==</code></td></tr>
+      <tr><td><code>not x</code></td><td><code>!x</code></td><td></td></tr>
+      <tr><td><code>x and y</code> / <code>x or y</code></td><td><code>x &amp;&amp; y</code> / <code>x || y</code></td><td></td></tr>
+      <tr><td><code>x or "default"</code></td><td><code>x || "default"</code></td><td>no <code>??</code> in Python</td></tr>
+      <tr><td><code>a if c else b</code></td><td><code>c ? a : b</code></td><td>order differs</td></tr>
+      <tr><td><code>elif</code></td><td><code>else if</code></td><td></td></tr>
+      <tr><td><code>0 &lt;= x &lt;= 1</code></td><td><code>0 &lt;= x &amp;&amp; x &lt;= 1</code></td><td>chained comparison</td></tr>
+      <tr><td><code>match x: case ...</code></td><td><code>switch (x) { case ... }</code></td><td>destructures too</td></tr>
+      <tr><td><code>(n := len(x)) &gt; 5</code></td><td>assignment in condition</td><td>walrus operator</td></tr>
+      <tr><td><code>10 // 3</code></td><td><code>Math.floor(10 / 3)</code></td><td>integer division</td></tr>
+      <tr><td><code>2 ** 8</code></td><td><code>2 ** 8</code></td><td>same</td></tr>
+      <tr><td><code>10_000</code></td><td><code>10_000</code></td><td>numeric separator</td></tr>
+      </tbody></table></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 322" style="min-width:880px" role="img"
+          aria-label="Six surprises for a JavaScript developer. One: calling an async function in JS starts it, but calling an async def in Python returns an idle coroutine that runs only when awaited or passed to create_task. Two: Python has no nullish operator, so count or 10 gives 10 when count is 0; write 10 if count is None else count. Three: Python has one None instead of null and undefined, tested with is. Four: join puts the separator first, as in newline dot join of xs. Five: the conditional expression reads a if c else b, with the condition in the middle. Six: parentheses around a comprehension make a lazy generator that can be consumed only once.">
+          <!-- card 1 -->
+          <rect x="22" y="20" width="306" height="132" rx="12" class="q-card"/>
+          <text x="38" y="48" class="q-idx">1</text><text x="58" y="48" class="q-h">async def doesn't start</text>
+          <text x="38" y="76" class="q-cs qe-u">JS</text><text x="66" y="76" class="q-c">fetchUser()  → already running</text>
+          <text x="38" y="102" class="q-cs qe-c">PY</text><text x="66" y="102" class="q-c">fetch_user() → idle coroutine</text>
+          <line x1="38" y1="116" x2="312" y2="116" class="q-life"/>
+          <text x="38" y="137" class="q-s">Nothing runs until await or create_task.</text>
+          <!-- card 2 -->
+          <rect x="347" y="20" width="306" height="132" rx="12" class="q-card"/>
+          <text x="363" y="48" class="q-idx">2</text><text x="383" y="48" class="q-h">No ?? operator</text>
+          <text x="363" y="76" class="q-cs qe-u">JS</text><text x="391" y="76" class="q-c">count ?? 10  → keeps 0</text>
+          <text x="363" y="102" class="q-cs qe-c">PY</text><text x="391" y="102" class="q-c">count or 10  → 10 when 0</text>
+          <line x1="363" y1="116" x2="637" y2="116" class="q-life"/>
+          <text x="363" y="137" class="q-s">Use: 10 if count is None else count.</text>
+          <!-- card 3 -->
+          <rect x="672" y="20" width="306" height="132" rx="12" class="q-card"/>
+          <text x="688" y="48" class="q-idx">3</text><text x="708" y="48" class="q-h">One None, test with is</text>
+          <text x="688" y="76" class="q-cs qe-u">JS</text><text x="716" y="76" class="q-c">null and undefined</text>
+          <text x="688" y="102" class="q-cs qe-c">PY</text><text x="716" y="102" class="q-c">None only · x is None</text>
+          <line x1="688" y1="116" x2="962" y2="116" class="q-life"/>
+          <text x="688" y="137" class="q-s">is checks identity; == can be overridden.</text>
+          <!-- card 4 -->
+          <rect x="22" y="170" width="306" height="132" rx="12" class="q-card"/>
+          <text x="38" y="198" class="q-idx">4</text><text x="58" y="198" class="q-h">join flips the order</text>
+          <text x="38" y="226" class="q-cs qe-u">JS</text><text x="66" y="226" class="q-c">xs.join("\n")</text>
+          <text x="38" y="252" class="q-cs qe-c">PY</text><text x="66" y="252" class="q-c">"\n".join(xs)</text>
+          <line x1="38" y1="266" x2="312" y2="266" class="q-life"/>
+          <text x="38" y="287" class="q-s">The separator is the object, not the arg.</text>
+          <!-- card 5 -->
+          <rect x="347" y="170" width="306" height="132" rx="12" class="q-card"/>
+          <text x="363" y="198" class="q-idx">5</text><text x="383" y="198" class="q-h">Ternary reads middle-out</text>
+          <text x="363" y="226" class="q-cs qe-u">JS</text><text x="391" y="226" class="q-c">c ? a : b</text>
+          <text x="363" y="252" class="q-cs qe-c">PY</text><text x="391" y="252" class="q-c">a if c else b</text>
+          <line x1="363" y1="266" x2="637" y2="266" class="q-life"/>
+          <text x="363" y="287" class="q-s">The condition sits in the middle.</text>
+          <!-- card 6 -->
+          <rect x="672" y="170" width="306" height="132" rx="12" class="q-card"/>
+          <text x="688" y="198" class="q-idx">6</text><text x="708" y="198" class="q-h">Parens make it lazy</text>
+          <text x="688" y="226" class="q-cs qe-u">JS</text><text x="716" y="226" class="q-c">xs.map(f)    → array</text>
+          <text x="688" y="252" class="q-cs qe-c">PY</text><text x="716" y="252" class="q-c">(f(x) for x in xs) → gen</text>
+          <line x1="688" y1="266" x2="962" y2="266" class="q-life"/>
+          <text x="688" y="287" class="q-s">A generator is consumed once.</text>
+        </svg>
+      </div>
+      <figcaption><b>Same shape, different behaviour.</b> These six cause most of the bugs a JS developer writes in their first Python week; each one is a row in the tables on this page.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Python · looks right</span><span>or as ??</span></div>
+<pre><code class="py">limit = user_limit or 10       # 0 → 10 (!)
+name = data.get("name") or "anon"   # "" → "anon"</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Python · what ?? meant</span><span>is None</span></div>
+<pre><code class="py">limit = 10 if user_limit is None else user_limit
+name = data.get("name", "anon")  # only when missing</code></pre></div>
+    </div>
+
+    <h3 id="s32-2">32.2 Types and structures</h3>
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JS / TS</th><th>Note</th></tr></thead>
+      <tbody>
+      <tr><td><code>str | None</code></td><td><code>string | null</code></td><td>3.10+</td></tr>
+      <tr><td><code>Literal["a","b"]</code></td><td><code>"a" | "b"</code></td><td></td></tr>
+      <tr><td><code>list[str]</code></td><td><code>string[]</code></td><td></td></tr>
+      <tr><td><code>dict[str, int]</code></td><td><code>Record&lt;string, number&gt;</code></td><td></td></tr>
+      <tr><td><code>tuple[int, str]</code></td><td><code>[number, string]</code></td><td>immutable</td></tr>
+      <tr><td><code>set[str]</code></td><td><code>Set&lt;string&gt;</code></td><td></td></tr>
+      <tr><td><code>Protocol</code></td><td><code>interface</code></td><td>structural typing</td></tr>
+      <tr><td><code>TypedDict</code></td><td><code>interface</code> for a plain object</td><td>hint only, no runtime cost</td></tr>
+      <tr><td><code>@dataclass</code></td><td>class with fields</td><td>no validation</td></tr>
+      <tr><td><code>BaseModel</code> (Pydantic)</td><td><code>zod</code> schema</td><td>validates at runtime</td></tr>
+      <tr><td><code>Enum</code></td><td><code>enum</code></td><td></td></tr>
+      <tr><td><code>TypeVar</code> / <code>def f[T]()</code></td><td><code>&lt;T&gt;</code></td><td>generics</td></tr>
+      </tbody></table></div>
+
+    <div class="note js"><span class="tag">If you know JS</span><p>The split that matters: <code>TypedDict</code> and <code>@dataclass</code> are like a TS <code>interface</code> — erased or unchecked at runtime. <code>BaseModel</code> is like a <code>zod</code> schema — it really validates. Use it at the boundary.</p></div>
+
+    <h3 id="s32-3">32.3 Collections and iteration</h3>
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JS / TS</th><th>Note</th></tr></thead>
+      <tbody>
+      <tr><td><code>[x for x in xs]</code></td><td><code>xs.map(x =&gt; x)</code></td><td></td></tr>
+      <tr><td><code>[x for x in xs if c]</code></td><td><code>xs.filter(c)</code></td><td></td></tr>
+      <tr><td><code>{k: v for ...}</code></td><td><code>Object.fromEntries(...)</code></td><td></td></tr>
+      <tr><td><code>(x for x in xs)</code></td><td>lazy — no direct equivalent</td><td>generator; consumed once</td></tr>
+      <tr><td><code>for i, x in enumerate(xs, 1)</code></td><td><code>xs.forEach((x, i) =&gt; i + 1)</code></td><td></td></tr>
+      <tr><td><code>zip(a, b)</code></td><td><code>a.map((x, i) =&gt; [x, b[i]])</code></td><td></td></tr>
+      <tr><td><code>"\n".join(xs)</code></td><td><code>xs.join("\n")</code></td><td>separator comes first in Python</td></tr>
+      <tr><td><code>xs.append(x)</code></td><td><code>xs.push(x)</code></td><td></td></tr>
+      <tr><td><code>xs[1:4]</code></td><td><code>xs.slice(1, 4)</code></td><td></td></tr>
+      <tr><td><code>xs[-1]</code></td><td><code>xs.at(-1)</code></td><td></td></tr>
+      <tr><td><code>xs[::-1]</code></td><td><code>[...xs].reverse()</code></td><td></td></tr>
+      <tr><td><code>d.get("k", default)</code></td><td><code>d.k ?? default</code></td><td></td></tr>
+      <tr><td><code>{**a, **b}</code></td><td><code>{...a, ...b}</code></td><td></td></tr>
+      <tr><td><code>"k" in d</code></td><td><code>"k" in d</code></td><td></td></tr>
+      <tr><td><code>any(...)</code> / <code>all(...)</code></td><td><code>.some()</code> / <code>.every()</code></td><td></td></tr>
+      <tr><td><code>sorted(xs, key=f)</code></td><td><code>[...xs].sort(cmp)</code></td><td>key function, not a comparator</td></tr>
+      <tr><td><code>len(xs)</code></td><td><code>xs.length</code></td><td></td></tr>
+      </tbody></table></div>
+
+    <h3 id="s32-4">32.4 Classes, modules, errors</h3>
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JS / TS</th><th>Note</th></tr></thead>
+      <tbody>
+      <tr><td><code>self</code></td><td><code>this</code></td><td>always explicit</td></tr>
+      <tr><td><code>__init__(self)</code></td><td><code>constructor()</code></td><td></td></tr>
+      <tr><td><code>Cls()</code></td><td><code>new Cls()</code></td><td>no <code>new</code></td></tr>
+      <tr><td><code>@property</code></td><td><code>get x()</code></td><td></td></tr>
+      <tr><td><code>@staticmethod</code></td><td><code>static m()</code></td><td></td></tr>
+      <tr><td><code>@classmethod</code></td><td>static factory</td><td></td></tr>
+      <tr><td><code>super().__init__()</code></td><td><code>super()</code></td><td></td></tr>
+      <tr><td><code>isinstance(x, T)</code></td><td><code>x instanceof T</code></td><td></td></tr>
+      <tr><td><code>type(x).__name__</code></td><td><code>x.constructor.name</code></td><td></td></tr>
+      <tr><td><code>from y import x</code></td><td><code>import { x } from 'y'</code></td><td></td></tr>
+      <tr><td><code>import y as z</code></td><td><code>import * as z from 'y'</code></td><td></td></tr>
+      <tr><td><code>__init__.py</code></td><td><code>index.ts</code></td><td>marks a folder as a package</td></tr>
+      <tr><td><code>if __name__ == "__main__"</code></td><td><code>require.main === module</code></td><td></td></tr>
+      <tr><td><code>raise ValueError(...)</code></td><td><code>throw new Error(...)</code></td><td></td></tr>
+      <tr><td><code>try / except / finally</code></td><td><code>try / catch / finally</code></td><td></td></tr>
+      <tr><td><code>raise X from e</code></td><td><code>new Error(msg, { cause: e })</code></td><td></td></tr>
+      <tr><td><code>with open(f) as x:</code></td><td><code>try/finally</code> by hand</td><td>no JS equivalent</td></tr>
+      </tbody></table></div>
+
+    <h3 id="s32-5">32.5 Concurrency</h3>
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JS / TS</th><th>Note</th></tr></thead>
+      <tbody>
+      <tr><td><code>asyncio.gather(*coros)</code></td><td><code>Promise.all([...])</code></td><td>fails fast by default</td></tr>
+      <tr><td><code>asyncio.gather(..., return_exceptions=True)</code></td><td><code>Promise.allSettled</code></td><td></td></tr>
+      <tr><td><code>asyncio.TaskGroup()</code></td><td>no equivalent</td><td>structured concurrency</td></tr>
+      <tr><td><code>asyncio.create_task(c)</code></td><td>fire a promise</td><td>keep a reference to the task</td></tr>
+      <tr><td><code>asyncio.sleep(1)</code></td><td><code>await new Promise(r =&gt; setTimeout(r, 1000))</code></td><td></td></tr>
+      <tr><td><code>asyncio.wait_for(c, 5)</code></td><td><code>Promise.race([c, timeout])</code></td><td>cancels the work on timeout</td></tr>
+      <tr><td><code>asyncio.Semaphore(n)</code></td><td>manual concurrency limiter</td><td>cap concurrent model calls</td></tr>
+      <tr><td><code>asyncio.to_thread(fn)</code></td><td>Worker thread</td><td>the fix for blocking calls</td></tr>
+      <tr><td><code>asyncio.Lock()</code></td><td>no equivalent (single-threaded)</td><td></td></tr>
+      <tr><td><code>ContextVar</code></td><td><code>AsyncLocalStorage</code></td><td></td></tr>
+      </tbody></table></div>
+
+    <div class="note trap"><span class="tag">Trap</span><p>The table hides one big difference: in Python, <code>async def fn()</code> does nothing until awaited, and a blocking call inside it freezes every request (<a href="part-3.html#s22">section 22</a>). <code>asyncio.Lock</code> exists because coroutines interleave at every <code>await</code>.</p></div>
+
+    <h3 id="s32-6">32.6 Tooling</h3>
+    <div class="tbl"><table><thead><tr><th>Python</th><th>JS / TS</th><th>Note</th></tr></thead>
+      <tbody>
+      <tr><td><code>uv python</code></td><td><code>nvm</code></td><td>installs and pins Python versions</td></tr>
+      <tr><td><code>uv venv</code></td><td>per-project <code>node_modules</code></td><td>a <code>.venv</code> folder per project</td></tr>
+      <tr><td><code>uv add</code> / <code>uv sync</code></td><td><code>npm</code> / <code>pnpm</code></td><td></td></tr>
+      <tr><td><code>requirements.txt</code> / <code>pyproject.toml</code></td><td><code>package.json</code></td><td></td></tr>
+      <tr><td><code>ruff</code></td><td><code>eslint</code> + <code>prettier</code></td><td>one tool lints and formats</td></tr>
+      <tr><td><code>pyright</code> / <code>ty</code></td><td><code>tsc --noEmit</code></td><td></td></tr>
+      <tr><td><code>pytest</code></td><td><code>jest</code> / <code>vitest</code></td><td></td></tr>
+      <tr><td><code>uvicorn</code></td><td><code>node</code> / <code>ts-node</code></td><td>the ASGI server that runs FastAPI</td></tr>
+      <tr><td><code>py-spy</code></td><td><code>--inspect</code> + DevTools</td><td></td></tr>
+      </tbody></table></div>
+
+  </section>
+
+  <section id="s33">
+    <h2><span class="num">33</span>Where to go next</h2>
+
+    <h3 id="s33-1">33.1 A practical learning sequence</h3>
+    <div class="read">
+      <p>Build things in this order — each step is small and each teaches something the next one needs.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 376" style="min-width:880px" role="img"
+          aria-label="An eight-step learning path in two rows. Row one: one, set up with uv; two, one API call with one Pydantic schema using messages.parse; three, add one tool with the tool runner, then write a bad docstring and watch it misfire; four, break the event loop on purpose with time.sleep in an async route and watch the server hang. Then make it reusable, fast and tested. Row two: five, turn the tool into an MCP server and connect Claude Desktop; six, add streaming and watch time to first token drop; seven, write tests with a mocked model and verify prompt caching; eight, only now reach for a framework, Pydantic AI first and LangGraph if you need checkpointing or approval gates.">
+          <defs><marker id="p8f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="28" class="q-t">Build in this order · each step teaches what the next one needs</text>
+          <!-- step 1 -->
+          <rect x="22" y="44" width="216" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="38" y="68" class="q-idx">1</text><text x="38" y="90" class="q-h">Set up with uv</text>
+          <text x="38" y="112" class="q-s">uv init · uv add · uv run</text>
+          <text x="38" y="129" class="q-s">ten minutes, done once</text>
+          <text x="38" y="146" class="q-s">no env fights again</text>
+          <path d="M242 106 H 264" class="q-ar" marker-end="url(#p8f3a)"/>
+          <!-- step 2 -->
+          <rect x="268" y="44" width="216" height="124" rx="12" class="m" stroke-width="1.3"/>
+          <text x="284" y="68" class="q-idx">2</text><text x="284" y="90" class="q-h">One call, one schema</text>
+          <text x="284" y="112" class="q-s">messages.parse + Pydantic</text>
+          <text x="284" y="129" class="q-s">no agent, no loop</text>
+          <text x="284" y="146" class="q-s">covers many AI features</text>
+          <path d="M488 106 H 510" class="q-ar" marker-end="url(#p8f3a)"/>
+          <!-- step 3 -->
+          <rect x="514" y="44" width="216" height="124" rx="12" class="x" stroke-width="1.3"/>
+          <text x="530" y="68" class="q-idx">3</text><text x="530" y="90" class="q-h">Add one tool</text>
+          <text x="530" y="112" class="q-s">decorate it, pass to runner</text>
+          <text x="530" y="129" class="q-s">then write a bad docstring</text>
+          <text x="530" y="146" class="q-s">and watch it misfire</text>
+          <path d="M734 106 H 756" class="q-ar" marker-end="url(#p8f3a)"/>
+          <!-- step 4 -->
+          <rect x="760" y="44" width="216" height="124" rx="12" class="w" stroke-width="1.3"/>
+          <text x="776" y="68" class="q-idx">4</text><text x="776" y="90" class="q-h">Break the loop</text>
+          <text x="776" y="112" class="q-s">time.sleep(5) in async def</text>
+          <text x="776" y="129" class="q-s">hit /health from 2nd tab</text>
+          <text x="776" y="146" class="q-s">the whole server hangs</text>
+          <!-- step 5 -->
+          <rect x="22" y="232" width="216" height="124" rx="12" class="x" stroke-width="1.3"/>
+          <text x="38" y="256" class="q-idx">5</text><text x="38" y="278" class="q-h">Make it an MCP server</text>
+          <text x="38" y="300" class="q-s">same tool, any client</text>
+          <text x="38" y="317" class="q-s">connect Claude Desktop</text>
+          <text x="38" y="334" class="q-s">the integration standard</text>
+          <path d="M242 294 H 264" class="q-ar" marker-end="url(#p8f3a)"/>
+          <!-- step 6 -->
+          <rect x="268" y="232" width="216" height="124" rx="12" class="m" stroke-width="1.3"/>
+          <text x="284" y="256" class="q-idx">6</text><text x="284" y="278" class="q-h">Add streaming</text>
+          <text x="284" y="300" class="q-s">time-to-first-token drops</text>
+          <text x="284" y="317" class="q-s">total latency doesn't</text>
+          <text x="284" y="334" class="q-s">async generator + SSE</text>
+          <path d="M488 294 H 510" class="q-ar" marker-end="url(#p8f3a)"/>
+          <!-- step 7 -->
+          <rect x="514" y="232" width="216" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <text x="530" y="256" class="q-idx">7</text><text x="530" y="278" class="q-h">Test with a mock</text>
+          <text x="530" y="300" class="q-s">mock the model in pytest</text>
+          <text x="530" y="317" class="q-s">add prompt caching</text>
+          <text x="530" y="334" class="q-s">cache_read_input_tokens &gt; 0</text>
+          <path d="M734 294 H 756" class="q-ar" marker-end="url(#p8f3a)"/>
+          <!-- step 8 -->
+          <rect x="760" y="232" width="216" height="124" rx="12" class="q-okb" stroke-width="2.2"/>
+          <text x="776" y="256" class="q-idx qe-ok">8</text><text x="776" y="278" class="q-h qe-ok">Only now: a framework</text>
+          <text x="776" y="300" class="q-s">rebuild in Pydantic AI</text>
+          <text x="776" y="317" class="q-s">need checkpoints, approvals?</text>
+          <text x="776" y="334" class="q-s">then move to LangGraph</text>
+          <path d="M868 172 V 200 H 130 V 228" class="q-ar" marker-end="url(#p8f3a)"/>
+          <text x="500" y="190" class="q-s q-halo" text-anchor="middle">then make it reusable, fast and tested</text>
+        </svg>
+      </div>
+      <figcaption><b>The framework comes last, on purpose.</b> Steps 1–7 teach what a framework hides — the schema, the tool docstring, the event loop, streaming, mocking — so by step 8 you can tell when it is doing the wrong thing.</figcaption>
+    </figure>
+
+    <div class="read">
+      <ol>
+        <li><strong>Set up with <code>uv</code></strong> (<a href="part-0.html">Part 0</a>). <code>uv init</code>, <code>uv add fastapi</code>, <code>uv run</code>. Ten minutes, and you never fight environments again.</li>
+        <li><strong>One API call, one schema.</strong> Use <code>messages.parse</code> with a Pydantic model to extract structured data from text (<a href="part-7.html#s31-5">31.5</a>). No agent, no loop — this alone covers a surprising share of real "AI features".</li>
+        <li><strong>Add one tool with the tool runner</strong> (<a href="part-7.html#s31-3">31.3</a>). Write the function, decorate it, pass it to <code>tool_runner</code>. Then deliberately write a <em>bad</em> docstring and watch the model call it at the wrong times — the fastest way to internalise <a href="part-7.html#s31-2">31.2</a>.</li>
+        <li><strong>Break the event loop on purpose.</strong> Put <code>time.sleep(5)</code> in an <code>async def</code> route, then hit <code>/health</code> from another terminal and watch the whole server hang. Five seconds of pain teaches <a href="part-3.html#s22">section 22</a> better than reading it does.</li>
+        <li><strong>Turn that tool into an MCP server</strong> (<a href="part-7.html#s31-4">31.4</a>) and connect it to Claude Desktop. Now the same code works from any client.</li>
+        <li><strong>Add streaming</strong> (<a href="part-3.html#s24">section 24</a>) and watch time-to-first-token drop even though total latency doesn't.</li>
+        <li><strong>Write tests with a mocked model</strong> (<a href="part-4.html#s27-5">27.5</a>). Then add prompt caching and verify <code>cache_read_input_tokens &gt; 0</code>.</li>
+        <li><strong>Only now reach for a framework.</strong> Rebuild the same agent in Pydantic AI; if you find yourself needing checkpointing or approval gates, move to LangGraph.</li>
+      </ol>
+    </div>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Step 4 · break it</span><span>blocks every request</span></div>
+<pre><code class="py">@app.get("/slow")
+async def slow():
+    time.sleep(5)          # freezes the event loop
+    return {"ok": True}</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">Another terminal</span><span>watch it hang</span></div>
+<pre><code class="sh">curl localhost:8000/slow &amp;
+curl localhost:8000/health   # waits ~5 s too</code></pre></div>
+    </div>
+
+    <h3 id="s33-2">33.2 Concepts worth studying next</h3>
+    <div class="tbl"><table><thead><tr><th>Topic</th><th>Why it matters</th></tr></thead>
+      <tbody>
+      <tr><td><b>MCP</b> (servers + clients)</td><td>The tool-integration standard. Highest-leverage thing to learn now</td></tr>
+      <tr><td><b>Evaluation harnesses</b></td><td>You cannot improve a prompt you cannot measure. Most-skipped, most-valuable</td></tr>
+      <tr><td>Structured outputs</td><td>Removes an entire class of parsing fragility</td></tr>
+      <tr><td>Prompt caching</td><td>The single largest cost lever in a production agent</td></tr>
+      <tr><td>Effort + adaptive thinking</td><td>The main quality/latency/cost dial on current models</td></tr>
+      <tr><td>LangGraph checkpointing</td><td>Durable execution, human-in-the-loop, time-travel debugging</td></tr>
+      <tr><td>FastAPI <code>Depends</code></td><td>Clean auth, per-request resources, testability</td></tr>
+      <tr><td>Hybrid search + reranking</td><td>The next quality step past pure dense retrieval</td></tr>
+      <tr><td>Vector index tuning (HNSW)</td><td>Recall vs latency</td></tr>
+      <tr><td>OpenTelemetry / LangSmith</td><td>Per-stage latency and token spend in production</td></tr>
+      <tr><td>Free-threaded Python</td><td>Re-evaluate at 3.15 if CPU work becomes your bottleneck (<a href="part-3.html#s23">23.1a</a>)</td></tr>
+      </tbody></table></div>
+
+    <h3 id="s33-3">33.3 Reference material</h3>
+    <div class="tbl"><table><thead><tr><th>Topic</th><th>Where</th><th>Read first</th></tr></thead>
+      <tbody>
+      <tr><td>Python</td><td><code>docs.python.org/3/tutorial/</code></td><td><code>docs.python.org/3/library/asyncio.html</code> for concurrency</td></tr>
+      <tr><td>uv</td><td><code>docs.astral.sh/uv/</code></td><td>the "Working on projects" guide</td></tr>
+      <tr><td>Anthropic API</td><td><code>platform.claude.com/docs</code></td><td>tool use, streaming, prompt caching — the three pages you will return to</td></tr>
+      <tr><td>MCP</td><td><code>modelcontextprotocol.io</code></td><td>the "Build an MCP server" quickstart (~30 minutes)</td></tr>
+      <tr><td>Pydantic AI</td><td><code>pydantic.dev/docs/ai/</code></td><td></td></tr>
+      <tr><td>LangGraph</td><td><code>langchain-ai.github.io/langgraph/</code></td><td></td></tr>
+      <tr><td>FastAPI</td><td><code>fastapi.tiangolo.com</code></td><td>the Advanced User Guide: streaming, dependencies, lifespan</td></tr>
+      <tr><td>Pydantic v2</td><td><code>docs.pydantic.dev</code></td><td>the v1→v2 migration guide, when following older tutorials</td></tr>
+      <tr><td>Milvus / vector stores</td><td><code>milvus.io/docs</code></td><td>collection + index concepts transfer to Qdrant and pgvector</td></tr>
+      </tbody></table></div>
+
+    <h3 id="s33-4">33.4 The short version</h3>
+    <div class="read">
+      <p>If you remember seven things from this document:</p>
+      <ol>
+        <li><strong>Use <code>uv</code> for everything.</strong> One tool replaces pyenv, venv, pip, pip-tools, and poetry. <code>uv run</code> means you never fight an unactivated environment again.</li>
+        <li><strong>Never block the event loop.</strong> A synchronous call inside <code>async def</code> freezes every concurrent request. <code>asyncio.to_thread</code> is the fix.</li>
+        <li><strong>Validate at the boundary.</strong> Pydantic for anything entering the process — HTTP, <code>.env</code>, tool arguments. Dataclasses for what you built yourself.</li>
+        <li><strong>Don't hand-write the agent loop.</strong> The tool runner, Pydantic AI, and LangGraph all do it better than you will, and they get the tool-result pairing right.</li>
+        <li><strong>Use a schema, not string parsing.</strong> The moment you write <code>if result.startswith(...)</code> on model output, you want <code>messages.parse</code> with a Pydantic model instead.</li>
+        <li><strong>Docstrings are runtime behaviour.</strong> In agent code the docstring is the prompt that decides whether your tool gets called — and under-description is the more common failure than over-description.</li>
+        <li><strong>Treat model output as untrusted input.</strong> Tool arguments come from a model that anyone with text in the context can influence. Validate them like a form submission, and give tools the least privilege that works.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="summary">
+    <h2><span class="num">··</span>一句话总结</h2>
+    <div class="note tip"><span class="tag">一句话总结</span><p><strong>Agent 后端的难点不在 Python 语法,而在三件事:别阻塞事件循环、在边界上做校验、把模型输出当成不可信输入。</strong> 语法两周能补上,这三条能决定服务能不能上线。</p></div>
+
+    <div class="keys">
+      <div class="key"><b>Translate, then check the note column</b>Most rows are mechanical; the notes (<code>or</code> vs <code>??</code>, <code>join</code>, no <code>new</code>) are where bugs hide.</div>
+      <div class="key"><b>Pydantic is your zod</b>Validate everything entering the process; dataclasses and <code>TypedDict</code> check nothing at runtime.</div>
+      <div class="key"><b>Learn by breaking</b>One schema, one tool, one blocked event loop — then MCP, streaming, tests, and only then a framework.</div>
+      <div class="key"><b>Three things ship the service</b>Don't block the loop, validate at the boundary, treat model output as untrusted.</div>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next part">
+    <a class="prev" href="part-7.html"><small>← Part 7</small>Building agents</a>
+    <a class="next" href="part-9.html"><small>Part 9 →</small>Deploy and release</a>
+  </nav>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

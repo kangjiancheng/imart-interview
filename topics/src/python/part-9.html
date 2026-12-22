@@ -1,0 +1,1080 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 9 · Deploy and Release</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>.toc .n { min-width: 3.4em; }</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html">3 Async</a><a href="part-4.html">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html">6 Performance</a><a href="part-7.html">7 Agents</a><a href="part-8.html">8 Reference</a>
+    <a href="part-9.html" aria-current="page">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read">
+    <div class="eyebrow">Part 9 · Section 34</div>
+    <h1>Deploy and release</h1>
+    <p class="lede">On Vercel, <code>git push</code> was the whole deploy. For a FastAPI agent service you own every step: turn <code>uv.lock</code> into an image, run copies of it behind a load balancer, keep SSE streams alive through proxies and restarts, and release new code, prompts, models and embeddings without breaking anyone mid-conversation.</p>
+    <div class="legend">
+      <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+      <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+      <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+      <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+    </div>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><ol>
+      <li><a href="#s34"><span class="n">34</span>Deploy and release</a></li>
+      <li><a href="#s34-1"><span class="n">34.1</span>What "deploy" means here</a></li>
+      <li><a href="#s34-2"><span class="n">34.2</span>Containerise with uv</a></li>
+      <li><a href="#s34-3"><span class="n">34.3</span>Config and secrets in production</a></li>
+      <li><a href="#s34-4"><span class="n">34.4</span>Process model and scaling</a></li>
+      <li><a href="#s34-5"><span class="n">34.5</span>SSE in production</a></li>
+      <li><a href="#s34-6"><span class="n">34.6</span>Graceful shutdown</a></li>
+      <li><a href="#s34-7"><span class="n">34.7</span>Health checks</a></li>
+      <li><a href="#s34-8"><span class="n">34.8</span>CI/CD pipeline</a></li>
+      <li><a href="#s34-9"><span class="n">34.9</span>Release strategies and rollback</a></li>
+      <li><a href="#s34-10"><span class="n">34.10</span>Releasing prompt and model changes</a></li>
+      <li><a href="#s34-11"><span class="n">34.11</span>Vector-store migrations</a></li>
+      <li><a href="#s34-12"><span class="n">34.12</span>Watch it after release</a></li>
+      <li><a href="#s34-13"><span class="n">34.13</span>Release checklist</a></li>
+    </ol></nav>
+  </div>
+
+  <section id="s34">
+    <h2><span class="num">34</span>Deploy and release</h2>
+    <div class="read">
+      <p>This chapter builds on what earlier parts already set up: uvicorn and <code>.env</code> (<a href="part-0.html#s0-7">0.7</a>, <a href="part-0.html#s0-6">0.6</a>), the SSE endpoint (<a href="part-3.html#s24">section 24</a>), logging (<a href="part-4.html#s26">section 26</a>), lint and scanning (<a href="part-4.html#s28">section 28</a>), cost control (<a href="part-5.html#s29-11">29.11</a>), and the deployment shape (<a href="part-6.html#s30-11">30.11</a>). The platform here is generic: anything that runs containers (Kubernetes, ECS, Cloud Run, Fly, a VM with Docker). Examples use Kubernetes field names because they are the most widely documented; the ideas carry over.</p>
+    </div>
+
+    <!-- ───────────── 34.1 ───────────── -->
+    <h3 id="s34-1">34.1 What "deploy" means for this service</h3>
+    <div class="read">
+      <p>Five jobs, in order. <strong>Build</strong> one immutable image from the lockfile. <strong>Ship</strong> it to a registry. <strong>Run</strong> N identical copies behind a load balancer. <strong>Release</strong> new versions safely, with a way back. <strong>Watch</strong> what happens, including what each request costs.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 262" style="min-width:880px" role="img"
+          aria-label="Deployment as a five-step journey. First, build one image from uv.lock and tag it with the git commit SHA. Second, push it to a registry, where it is scanned and never rebuilt. Third, run N containers behind a load balancer with secrets from environment variables. Fourth, release with a rolling or canary rollout gated by evals, where rollback means redeploying the old SHA. Fifth, watch logs, metrics, tokens and cost, with alerts. A band underneath notes that Vercel did the first three steps for you, while here you own the container.">
+          <defs><marker id="p9f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="30" class="q-t">From a commit to a running, watched service</text>
+          <rect x="22" y="44" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="38" y="68" class="q-idx">1</text><text x="38" y="90" class="q-h">Build</text>
+          <text x="38" y="112" class="q-s">uv.lock → image</text><text x="38" y="129" class="q-s">docker build, once</text><text x="38" y="146" class="q-s">tag = git SHA</text>
+          <rect x="216" y="44" width="170" height="124" rx="12" class="d" stroke-width="1.3"/>
+          <text x="232" y="68" class="q-idx">2</text><text x="232" y="90" class="q-h">Ship</text>
+          <text x="232" y="112" class="q-s">push to a registry</text><text x="232" y="129" class="q-s">scanned for CVEs</text><text x="232" y="146" class="q-s">never rebuilt</text>
+          <rect x="410" y="44" width="170" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <text x="426" y="68" class="q-idx">3</text><text x="426" y="90" class="q-h">Run N copies</text>
+          <text x="426" y="112" class="q-s">identical containers</text><text x="426" y="129" class="q-s">behind a balancer</text><text x="426" y="146" class="q-s">secrets from env</text>
+          <rect x="604" y="44" width="170" height="124" rx="12" class="q-card"/>
+          <text x="620" y="68" class="q-idx">4</text><text x="620" y="90" class="q-h">Release</text>
+          <text x="620" y="112" class="q-s">rolling or canary</text><text x="620" y="129" class="q-s">gated by evals</text><text x="620" y="146" class="q-s">rollback = old SHA</text>
+          <rect x="808" y="44" width="170" height="124" rx="12" class="q-okb" stroke-width="1.4"/>
+          <text x="824" y="68" class="q-idx qe-ok">5</text><text x="824" y="90" class="q-h qe-ok">Watch</text>
+          <text x="824" y="112" class="q-s">logs · metrics</text><text x="824" y="129" class="q-s">tokens and cost</text><text x="824" y="146" class="q-s">alerts page you</text>
+          <line x1="192" y1="106" x2="212" y2="106" class="q-ar" marker-end="url(#p9f1a)"/>
+          <line x1="386" y1="106" x2="406" y2="106" class="q-ar" marker-end="url(#p9f1a)"/>
+          <line x1="580" y1="106" x2="600" y2="106" class="q-ar" marker-end="url(#p9f1a)"/>
+          <line x1="774" y1="106" x2="804" y2="106" class="q-ar qs-ok" marker-end="url(#p9f1a)"/>
+          <rect x="22" y="192" width="958" height="52" rx="10" class="u" stroke-width="1.2"/>
+          <text x="40" y="214" class="q-t">On Vercel, steps 1–3 were invisible</text>
+          <text x="40" y="233" class="q-s">next build → upload → serverless functions. Here the container is yours: its OS, its user, its signals, its health checks.</text>
+        </svg>
+      </div>
+      <figcaption><b>Build once, then only move that artifact.</b> Every later step (staging, canary, production, rollback) works on the same image, identified by its git SHA.</figcaption>
+    </figure>
+
+    <div class="note js"><span class="tag">If you know JS</span><p><code>next build</code> plus Vercel hides the server, the process, and the scaling. A long-lived agent service fits serverless functions badly: SSE streams run for minutes, an embedding model takes seconds to load, and clients should be built once per process. So you ship a container and run it yourself, closer to a Node API on ECS or Kubernetes than to a Next.js app on Vercel.</p></div>
+
+    <!-- ───────────── 34.2 ───────────── -->
+    <h3 id="s34-2">34.2 Containerise with uv</h3>
+    <div class="read">
+      <p>A <strong>multi-stage</strong> build: a builder stage that has uv and builds <code>.venv</code> from the lockfile, and a slim runtime stage that receives only <code>.venv</code> and your source. uv, its cache, tests and build tools never reach production.</p>
+    </div>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-sh">Dockerfile</span><span>multi-stage, uv + python:3.13-slim</span></div>
+<pre><code class="sh"># syntax=docker/dockerfile:1
+
+# ---------- builder: has uv, builds /app/.venv ----------
+FROM python:3.13-slim AS builder
+# Pin uv to the exact version you use locally (`uv --version`); 0.9.5 is only an example.
+COPY --from=ghcr.io/astral-sh/uv:0.9.5 /uv /uvx /bin/
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=0
+# COMPILE_BYTECODE: write .pyc now, not at first import (faster cold start)
+# LINK_MODE=copy:   the cache is a mount, so copy files instead of hard-linking
+# PYTHON_DOWNLOADS=0: use the image's Python, the same one the runtime stage has
+
+WORKDIR /app
+
+# 1) Dependencies only. Cached until pyproject.toml or uv.lock changes.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    uv sync --frozen --no-dev --no-install-project
+
+# 2) Your code. Changes on every commit, so it comes last.
+COPY . /app
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev
+
+# ---------- runtime: no uv, no cache, no tests ----------
+FROM python:3.13-slim
+RUN groupadd --system app &amp;&amp; useradd --system --gid app --no-create-home app
+WORKDIR /app
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --from=builder --chown=app:app /app/src   /app/src
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1
+USER app
+EXPOSE 8000
+
+# Exec form (JSON array): uvicorn is PID 1 and receives SIGTERM directly.
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", \
+     "--proxy-headers", "--forwarded-allow-ips", "10.0.0.0/8", \
+     "--timeout-keep-alive", "75", "--timeout-graceful-shutdown", "120"]</code></pre></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 452" style="min-width:880px" role="img"
+          aria-label="Two build stages side by side. The builder stage, from top to bottom: the python 3.13 slim base, the uv binary copied in from its official image, a uv sync of dependencies only that stays cached until uv.lock changes, then copying your code and syncing again, which produces /app/.venv and /app/src. The runtime stage, from top to bottom: the same python 3.13 slim base, a non-root user, a copy of .venv from the builder, a copy of src from the builder, and an exec-form CMD running uvicorn as PID 1. A band at the bottom says that uv, its cache, tests, .git and build tools are never copied.">
+          <defs><marker id="p9f2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="16" width="408" height="350" rx="14" class="band"/>
+          <text x="38" y="42" class="q-t">Stage 1 · builder</text><text x="168" y="42" class="q-s">top = changes least, cached longest</text>
+          <rect x="570" y="16" width="408" height="350" rx="14" class="band"/>
+          <text x="586" y="42" class="q-t">Stage 2 · runtime</text><text x="720" y="42" class="q-s">what actually ships</text>
+          <!-- builder layers -->
+          <rect x="38" y="60" width="376" height="48" rx="10" class="g" stroke-width="1.2"/>
+          <text x="54" y="81" class="q-c">FROM python:3.13-slim AS builder</text><text x="54" y="99" class="q-s">base image · changes almost never</text>
+          <rect x="38" y="120" width="376" height="48" rx="10" class="k" stroke-width="1.2"/>
+          <text x="54" y="141" class="q-c">COPY --from=ghcr.io/astral-sh/uv /uv</text><text x="54" y="159" class="q-s">uv binary, pinned version</text>
+          <rect x="38" y="180" width="376" height="48" rx="10" class="d" stroke-width="1.2"/>
+          <text x="54" y="201" class="q-c">uv sync --frozen --no-install-project</text><text x="54" y="219" class="q-s">dependencies only · cached until uv.lock changes</text>
+          <rect x="38" y="240" width="376" height="48" rx="10" class="c" stroke-width="1.2"/>
+          <text x="54" y="261" class="q-c">COPY . /app  →  uv sync --frozen</text><text x="54" y="279" class="q-s">your code · rebuilt on every commit, in seconds</text>
+          <rect x="38" y="300" width="376" height="48" rx="10" class="q-okb" stroke-width="1.3"/>
+          <text x="54" y="321" class="q-c">/app/.venv  +  /app/src</text><text x="54" y="339" class="q-s">the only two things the runtime needs</text>
+          <!-- runtime layers -->
+          <rect x="586" y="60" width="376" height="48" rx="10" class="g" stroke-width="1.2"/>
+          <text x="602" y="81" class="q-c">FROM python:3.13-slim</text><text x="602" y="99" class="q-s">same Python, so .venv links still resolve</text>
+          <rect x="586" y="120" width="376" height="48" rx="10" class="w" stroke-width="1.2"/>
+          <text x="602" y="141" class="q-c">useradd app · USER app</text><text x="602" y="159" class="q-s">never run as root</text>
+          <rect x="586" y="180" width="376" height="48" rx="10" class="d" stroke-width="1.2"/>
+          <text x="602" y="201" class="q-c">COPY --from=builder /app/.venv</text><text x="602" y="219" class="q-s">installed packages, bytecode compiled</text>
+          <rect x="586" y="240" width="376" height="48" rx="10" class="c" stroke-width="1.2"/>
+          <text x="602" y="261" class="q-c">COPY --from=builder /app/src</text><text x="602" y="279" class="q-s">your FastAPI app</text>
+          <rect x="586" y="300" width="376" height="48" rx="10" class="k" stroke-width="1.2"/>
+          <text x="602" y="321" class="q-c">CMD ["uvicorn", "src.main:app", …]</text><text x="602" y="339" class="q-s">exec form · uvicorn is PID 1</text>
+          <!-- copies -->
+          <path d="M414,312 C496,312 500,204 582,204" class="q-ar qs-d" marker-end="url(#p9f2a)"/>
+          <text x="532" y="192" class="q-s q-halo" text-anchor="middle">copy .venv</text>
+          <path d="M414,336 C500,336 496,264 582,264" class="q-ar qs-c" marker-end="url(#p9f2a)"/>
+          <text x="474" y="360" class="q-s q-halo" text-anchor="middle">copy src</text>
+          <rect x="22" y="384" width="958" height="52" rx="10" class="x" stroke-width="1.2"/>
+          <text x="40" y="406" class="q-t">Left behind in the builder</text>
+          <text x="40" y="425" class="q-s">uv, the uv cache, dev dependencies, tests, .git, compilers. Smaller image, fewer CVEs to scan, less to attack.</text>
+        </svg>
+      </div>
+      <figcaption><b>Order layers by how often they change.</b> A code-only commit reuses the cached dependency layer, so the rebuild takes seconds instead of reinstalling every package.</figcaption>
+    </figure>
+
+    <div class="read">
+      <p>Why the order matters: Docker reuses a cached layer only if that layer <em>and every layer above it</em> are unchanged. If you <code>COPY . /app</code> before installing dependencies, any edit to any <code>.py</code> file invalidates the install layer and you reinstall everything on every build. Binding just <code>pyproject.toml</code> and <code>uv.lock</code> into the first <code>uv sync</code> keeps that layer stable until the dependencies themselves change.</p>
+      <p><code>--frozen</code> installs exactly what <code>uv.lock</code> says and never re-resolves. CI checks separately that the lock is up to date (<a href="#s34-8">34.8</a>). If your project is an installable package (it has a <code>[build-system]</code> table), add <code>--no-editable</code> to the second sync so <code>.venv</code> holds a real copy of the package instead of a link back to the source tree.</p>
+    </div>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">.dockerignore</span><span>keep the build context small</span></div>
+<pre><code class="sh"># your Mac's venv has macOS binaries
+.venv
+# secrets never go into an image
+.env
+.env.*
+.git
+tests
+**/__pycache__
+.pytest_cache
+.ruff_cache
+# Milvus Lite file from 0.8
+milvus_local.db
+# (comments must be on their own line here)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">Node equivalent</span><span>same shape, different tools</span></div>
+<pre><code class="sh">FROM node:22-slim AS deps
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable &amp;&amp; pnpm install --frozen-lockfile --prod
+
+FROM node:22-slim
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY dist ./dist
+USER node
+CMD ["node", "dist/server.js"]</code></pre></div>
+    </div>
+
+    <div class="tbl"><table><thead><tr><th>Node</th><th>uv / Python</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td><code>pnpm install --frozen-lockfile</code></td><td><code>uv sync --frozen</code></td><td>install the lockfile exactly</td></tr>
+        <tr><td><code>--prod</code></td><td><code>--no-dev</code></td><td>skip pytest, ruff, pyright</td></tr>
+        <tr><td><code>node_modules/</code></td><td><code>.venv/</code></td><td>the thing you copy into the runtime stage</td></tr>
+        <tr><td><code>node dist/server.js</code></td><td><code>uvicorn src.main:app</code></td><td>no build step for Python source; <code>.pyc</code> is precompiled by <code>UV_COMPILE_BYTECODE</code></td></tr>
+      </tbody></table></div>
+
+    <div class="note trap"><span class="tag">Trap</span><p>Builder and runtime must use the <strong>same Python</strong> at the same path. <code>.venv/bin/python</code> is a symlink to the interpreter it was built with. Build on <code>python:3.13-slim</code> and run on <code>python:3.12-slim</code> or on Alpine (musl instead of glibc) and the venv breaks at startup. Keep both <code>FROM</code> lines identical, or use uv's own image pair from its docs.</p></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Start the container with the venv's <code>uvicorn</code> directly, not with <code>uv run uvicorn</code>. <code>uv run</code> checks and syncs the environment before it starts, which needs uv in the image and adds an extra parent process between the platform and your server.</p></div>
+    <div class="note trap"><span class="tag">Trap</span><p>The BGE-M3 weights (about 2 GB) are not a Python package, so <code>uv sync</code> does not fetch them. If the app downloads them from Hugging Face in <code>lifespan</code>, every new container waits on that download, and a Hugging Face outage blocks your deploys. Either download them at build time into the image, or mount them from a volume that is already warm.</p></div>
+
+    <!-- ───────────── 34.3 ───────────── -->
+    <h3 id="s34-3">34.3 Config and secrets in production</h3>
+    <div class="read">
+      <p>Locally, pydantic-settings reads <code>.env</code> (<a href="part-0.html#s0-6">0.6</a>). In production there is no <code>.env</code>: the platform injects <strong>environment variables</strong>, and the secret values come from its secret store (a Kubernetes Secret, AWS Secrets Manager, GCP Secret Manager, Vault). The same <code>Settings</code> class works unchanged, because real environment variables take priority over <code>.env</code> values and a missing <code>.env</code> file is ignored.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>config.py · fails fast at import</span></div>
+<pre><code class="py">from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    anthropic_api_key: SecretStr       # required
+    milvus_uri: str                    # required
+    milvus_token: SecretStr | None = None
+    claude_model: str = "claude-sonnet-4-6"
+    milvus_collection: str = "docs"    # an alias, see 34.11
+    env: str = "dev"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",   # dev only; absent in prod
+        extra="ignore",
+    )
+
+settings = Settings()  # missing key → no boot</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">Kubernetes</span><span>deployment.yaml · env from a Secret</span></div>
+<pre><code class="sh">env:
+  - name: ANTHROPIC_API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: agent-secrets
+        key: anthropic-api-key
+  - name: MILVUS_URI
+    value: "http://milvus.data.svc:19530"
+  - name: MILVUS_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: agent-secrets
+        key: milvus-token
+  - name: CLAUDE_MODEL
+    value: "claude-sonnet-4-6"
+  - name: ENV
+    value: "prod"</code></pre></div>
+    </div>
+    <div class="read">
+      <ul>
+        <li><strong>Never bake <code>.env</code> into the image.</strong> Anyone who can pull the image can read every layer, including files a later layer deleted. <code>.dockerignore</code> it (34.2), and keep secrets out of <code>ARG</code>/<code>ENV</code> in the Dockerfile too.</li>
+        <li><strong>Failing fast is a deploy feature.</strong> A new version with a missing variable crashes at <code>Settings()</code>, never passes its readiness probe, and a rolling update stops there. The old version keeps serving. That beats booting and failing on the first request.</li>
+        <li><strong><code>SecretStr</code></strong> keeps the key out of logs and tracebacks (<a href="part-2.html#s17-5">17.5</a>). Call <code>.get_secret_value()</code> only where you build the client.</li>
+        <li><strong>Rotation needs a restart.</strong> Environment variables are read once, at process start. After rotating a key in the secret store, restart the deployment (rolling) so new pods pick it up. Keep the old key valid until the rollout finishes.</li>
+        <li><strong>Non-secret config is release config.</strong> <code>CLAUDE_MODEL</code> and similar values change behaviour, so version them in git with the deployment manifests, not by hand in a console (<a href="#s34-10">34.10</a>).</li>
+      </ul>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p>This is Vercel's "Environment Variables" screen, except nothing validates <code>process.env</code> for you there. pydantic-settings plays the role of a zod schema over <code>process.env</code> that runs before the server listens.</p></div>
+
+    <!-- ───────────── 34.4 ───────────── -->
+    <h3 id="s34-4">34.4 Process model: replicas, not workers</h3>
+    <div class="read">
+      <p>On a container platform, run <strong>one uvicorn process per container</strong> and scale by adding containers (replicas). The platform already restarts crashed containers, spreads them across machines and balances traffic, so a process manager inside the container only duplicates that job and hides crashes from it. One async process already serves many concurrent requests, because they spend almost all their time waiting on Claude and Milvus (<a href="part-6.html#s30-11">30.11</a>).</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 36 1000 392" style="min-width:880px" role="img"
+          aria-label="Production topology. Browsers send POST chat requests over HTTPS to a load balancer that terminates TLS and runs health checks. The load balancer forwards only to ready replicas. There are N replicas, each a single uvicorn process with an event loop. Every replica calls the Claude API with a pinned model id, searches Milvus through a collection alias, and writes logs, metrics and traces to an observability collector. The image is pulled from the registry by commit SHA, and the secret manager injects environment variables when each container starts.">
+          <defs><marker id="p9f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- users and LB -->
+          <rect x="22" y="156" width="140" height="64" rx="12" class="u" stroke-width="1.3"/>
+          <text x="38" y="183" class="q-t">Browsers</text><text x="38" y="203" class="q-s">fetch + SSE reader</text>
+          <rect x="214" y="156" width="142" height="64" rx="12" class="g" stroke-width="1.3"/>
+          <text x="228" y="183" class="q-t">Load balancer</text><text x="228" y="203" class="q-s">TLS · health checks</text>
+          <line x1="162" y1="188" x2="210" y2="188" class="q-ar" marker-end="url(#p9f3a)"/>
+          <text x="187" y="178" class="q-s q-halo" text-anchor="middle">HTTPS</text>
+          <!-- replicas -->
+          <rect x="390" y="56" width="260" height="276" rx="14" class="band"/>
+          <text x="406" y="80" class="q-t">N replicas</text><text x="490" y="80" class="q-s">scale by count</text>
+          <rect x="406" y="96" width="228" height="64" rx="12" class="c" stroke-width="1.3"/>
+          <text x="422" y="123" class="q-t">replica 1 · uvicorn</text><text x="422" y="143" class="q-s">one process, one event loop</text>
+          <rect x="406" y="172" width="228" height="64" rx="12" class="c" stroke-width="1.3"/>
+          <text x="422" y="199" class="q-t">replica 2 · uvicorn</text><text x="422" y="219" class="q-s">identical image and env</text>
+          <rect x="406" y="248" width="228" height="64" rx="12" class="c" stroke-width="1.3"/>
+          <text x="422" y="275" class="q-t">replica N · uvicorn</text><text x="422" y="295" class="q-s">holds no session state</text>
+          <path d="M356,180 C378,180 380,128 402,128" class="q-ar" marker-end="url(#p9f3a)"/>
+          <line x1="356" y1="196" x2="402" y2="204" class="q-ar" marker-end="url(#p9f3a)"/>
+          <path d="M356,212 C378,212 380,280 402,280" class="q-ar" marker-end="url(#p9f3a)"/>
+          <text x="285" y="240" class="q-s" text-anchor="middle">to ready replicas only</text>
+          <!-- dependencies -->
+          <rect x="700" y="60" width="278" height="64" rx="12" class="m" stroke-width="1.3"/>
+          <text x="716" y="87" class="q-t">Claude API</text><text x="716" y="107" class="q-s">pinned model id · rate limits</text>
+          <rect x="700" y="156" width="278" height="64" rx="12" class="d" stroke-width="1.3"/>
+          <text x="716" y="183" class="q-t">Milvus</text><text x="716" y="203" class="q-s">queried through an alias</text>
+          <rect x="700" y="252" width="278" height="64" rx="12" class="d" stroke-width="1.3"/>
+          <text x="716" y="279" class="q-t">Logs · metrics · traces</text><text x="716" y="299" class="q-s">stdout and OTel → collector</text>
+          <line x1="650" y1="92" x2="696" y2="92" class="q-ar qs-m" marker-end="url(#p9f3a)"/>
+          <text x="673" y="84" class="q-s q-halo" text-anchor="middle">stream</text>
+          <line x1="650" y1="188" x2="696" y2="188" class="q-ar qs-d" marker-end="url(#p9f3a)"/>
+          <text x="673" y="180" class="q-s q-halo" text-anchor="middle">search</text>
+          <line x1="650" y1="284" x2="696" y2="284" class="q-as qs-d" marker-end="url(#p9f3a)"/>
+          <text x="673" y="276" class="q-s q-halo" text-anchor="middle">emit</text>
+          <!-- secrets and registry -->
+          <rect x="390" y="360" width="260" height="52" rx="12" class="d" stroke-width="1.3"/>
+          <text x="406" y="382" class="q-t">Secret manager</text><text x="406" y="401" class="q-s">API keys, Milvus token</text>
+          <line x1="520" y1="360" x2="520" y2="336" class="q-ar qs-d" marker-end="url(#p9f3a)"/>
+          <text x="532" y="352" class="q-s q-halo">env at start</text>
+          <rect x="206" y="360" width="150" height="52" rx="12" class="k" stroke-width="1.3"/>
+          <text x="222" y="382" class="q-t">Registry</text><text x="222" y="401" class="q-c">agent:&lt;sha&gt;</text>
+          <path d="M356,386 C376,386 372,320 386,320" class="q-as qs-k" marker-end="url(#p9f3a)"/>
+          <text x="300" y="346" class="q-s q-halo" text-anchor="middle">pull image</text>
+        </svg>
+      </div>
+      <figcaption><b>Replicas are interchangeable.</b> Nothing a conversation needs lives only in one process, so the balancer can send any request anywhere and the platform can replace any replica at any time.</figcaption>
+    </figure>
+
+    <div class="tbl"><table><thead><tr><th>Where it runs</th><th>Command</th><th>Who restarts crashes</th></tr></thead>
+      <tbody>
+        <tr><td>Kubernetes, ECS, Cloud Run</td><td><code>uvicorn src.main:app</code> (no <code>--workers</code>), scale replicas</td><td>the platform</td></tr>
+        <tr><td>One VM, no orchestrator</td><td><code>uvicorn src.main:app --workers 2</code> under systemd</td><td>uvicorn's worker manager, systemd for the parent</td></tr>
+        <tr><td>Older repos</td><td><code>gunicorn -k uvicorn.workers.UvicornWorker -w 2</code></td><td>gunicorn (legacy, see below)</td></tr>
+      </tbody></table></div>
+
+    <div class="note legacy"><span class="tag">Legacy</span><p>Gunicorn with <code>UvicornWorker</code> was the standard recipe when uvicorn could not supervise workers. Recent uvicorn releases restart dead workers themselves, and the worker class has moved to a separate <code>uvicorn-worker</code> package. On a container platform you need neither: one process per container.</p></div>
+
+    <div class="read">
+      <p><strong>Embedding work changes the maths.</strong> Calls to Claude and Milvus are I/O and overlap freely on one event loop. Embedding a query with an in-process BGE-M3 model is CPU work: it must run in <code>asyncio.to_thread</code> (<a href="part-3.html#s22">section 22</a>) and it competes for the container's cores. Size replicas on CPU and memory (about 1 GB per model copy), not on request count. If embedding dominates, move it to its own service (a small embedding server, or a hosted embedding API) and scale it separately from the agent replicas, which then go back to being pure I/O (<a href="part-6.html#s30-4">30.4</a>).</p>
+      <p><strong>Behind a proxy or load balancer</strong>, uvicorn sees the balancer's IP, not the user's. <code>--proxy-headers</code> makes it read <code>X-Forwarded-For</code> and <code>X-Forwarded-Proto</code>, but only from addresses listed in <code>--forwarded-allow-ips</code> (by default only <code>127.0.0.1</code>). Set that to your balancer's address range. This matters for per-IP rate limiting (<a href="part-5.html#s29-11">29.11</a>): without it, every user shares one IP and one limit. Use <code>"*"</code> only when the container cannot be reached except through the balancer, because otherwise any client can forge the header.</p>
+    </div>
+    <div class="note trap"><span class="tag">Trap</span><p>Keep-alive mismatch causes random 502s. If uvicorn closes an idle connection (default <code>--timeout-keep-alive 5</code> seconds) while the balancer still thinks it is open (AWS ALB idles for 60 seconds by default), the balancer sometimes sends a request into a closed socket. Set uvicorn's keep-alive <strong>longer</strong> than the balancer's idle timeout, for example 75 seconds against 60.</p></div>
+
+    <!-- ───────────── 34.5 ───────────── -->
+    <h3 id="s34-5">34.5 SSE in production</h3>
+    <div class="read">
+      <p>"Streaming works locally but arrives all at once in production" is the classic SSE bug (<a href="part-3.html#s24">24.3</a>). Every hop between uvicorn and the browser can break a stream in one of two ways: it <strong>buffers</strong> (tokens arrive in one lump at the end) or it <strong>times out</strong> (long answers are cut off).</p>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Hop</th><th>What breaks</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>nginx / ingress</td><td>buffers the response; cuts it after <code>proxy_read_timeout</code> (default 60 s) with no bytes</td><td><code>X-Accel-Buffering: no</code> on the response, or <code>proxy_buffering off</code> for the route; raise <code>proxy_read_timeout</code></td></tr>
+        <tr><td>Cloud load balancer</td><td>idle timeout between bytes (AWS ALB: 60 s default); some balancers also cap the <em>total</em> response time</td><td>heartbeats for idle timeouts; raise the total cap above your longest stream</td></tr>
+        <tr><td>Serverless container platform</td><td>request timeout ends the stream (Cloud Run: 5 min by default, configurable)</td><td>set the request timeout above the longest stream</td></tr>
+        <tr><td>Compression (proxy, CDN, middleware)</td><td>gzip collects bytes into larger chunks before sending</td><td>exclude <code>text/event-stream</code> from compression</td></tr>
+        <tr><td>Your own code</td><td>a slow tool call means no bytes for 30+ seconds</td><td>send a heartbeat comment every ~15 s</td></tr>
+      </tbody></table></div>
+
+    <div class="read">
+      <p>A <strong>heartbeat</strong> is an SSE comment: a line starting with <code>:</code>. Browsers' <code>EventSource</code> ignores it, and the hand-written reader from <a href="part-3.html#s24">24.4</a> already skips any frame that does not start with <code>data: </code>. The bytes reset every idle timer on the way. The wrapper below adds one whenever the agent is silent for 15 seconds, for example during a long tool call.</p>
+    </div>
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>sse_heartbeat.py</span></div>
+<pre><code class="py">import asyncio
+from collections.abc import AsyncIterator
+
+async def with_heartbeat(frames: AsyncIterator[str], every: float = 15.0) -&gt; AsyncIterator[str]:
+    """Yield frames from the agent; emit ': ping' whenever it is silent for `every` seconds."""
+    it = aiter(frames)
+    nxt = asyncio.ensure_future(anext(it))
+    try:
+        while True:
+            # asyncio.wait does NOT cancel the pending task on timeout (wait_for would)
+            done, _ = await asyncio.wait({nxt}, timeout=every)
+            if not done:
+                yield ": ping\n\n"
+                continue
+            try:
+                frame = nxt.result()
+            except StopAsyncIteration:
+                return
+            yield frame
+            nxt = asyncio.ensure_future(anext(it))
+    finally:
+        nxt.cancel()     # client gone or shutdown: stop pulling from the agent
+
+# in the route from 24.3:
+# return StreamingResponse(with_heartbeat(token_stream()), media_type="text/event-stream", headers=...)</code></pre></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">nginx</span><span>the SSE location</span></div>
+<pre><code class="sh">location /v1/agent/ {
+    proxy_pass http://agent;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    # or rely on X-Accel-Buffering: no
+    proxy_buffering off;
+    # longer than the longest silence
+    proxy_read_timeout 300s;
+    gzip off;
+}</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>client: a stream that ended without "done"</span></div>
+<pre><code class="js">let sawDone = false;
+// ... inside the frame loop from 24.4:
+//   if (event.type === "done") { sawDone = true; return; }
+
+if (!sawDone) {
+  // cut by a proxy timeout or a deploy (34.6):
+  // show "connection lost, retry" instead of a half answer
+  showRetry();
+}</code></pre></div>
+    </div>
+    <div class="note tip"><span class="tag">Do this</span><p>Test streaming <strong>through the real proxy chain</strong> in staging, not against <code>localhost:8000</code>. A smoke test that measures time to first byte catches buffering immediately: if the first byte arrives at the same moment as the last, something is buffering.</p></div>
+
+    <!-- ───────────── 34.6 ───────────── -->
+    <h3 id="s34-6">34.6 Graceful shutdown</h3>
+    <div class="read">
+      <p>Every deploy, scale-down or node upgrade stops containers. The platform sends <code>SIGTERM</code>, waits a grace period (Kubernetes: <code>terminationGracePeriodSeconds</code>, 30 s by default; other platforms differ, Cloud Run gives about 10 s), then sends <code>SIGKILL</code>. A graceful shutdown means no user notices: new requests go to other replicas and in-flight ones, including SSE streams, finish.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 734" style="min-width:880px" role="img"
+          aria-label="Graceful shutdown as a lane sequence across the platform, the load balancer, uvicorn, an open SSE stream, and the app's lifespan. One: the platform removes the pod from the load balancer's endpoints. Two: a preStop sleep of 10 seconds lets the balancer stop sending new requests. Three: the platform sends SIGTERM to uvicorn. Four: uvicorn closes its listening socket and stops accepting connections. Five: the open SSE stream keeps sending tokens to the client through the balancer. Six: the stream sends done and the response ends. Seven: with no requests left, uvicorn runs the lifespan shutdown. Eight: lifespan closes the Claude, httpx and Milvus clients. Nine: uvicorn exits with code 0. The whole sequence must fit inside the grace period; past the graceful shutdown timeout uvicorn cancels open streams, and past the grace period the platform sends SIGKILL.">
+          <defs><marker id="p9f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="18" y="16" width="164" height="48" rx="12" class="k" stroke-width="1.4"/><text x="100" y="38" class="q-t" text-anchor="middle">Platform</text><text x="100" y="55" class="q-s" text-anchor="middle">k8s · ECS · Cloud Run</text>
+          <rect x="218" y="16" width="164" height="48" rx="12" class="g" stroke-width="1.4"/><text x="300" y="38" class="q-t" text-anchor="middle">Load balancer</text><text x="300" y="55" class="q-s" text-anchor="middle">routes to ready pods</text>
+          <rect x="418" y="16" width="164" height="48" rx="12" class="k" stroke-width="1.4"/><text x="500" y="38" class="q-t" text-anchor="middle">uvicorn</text><text x="500" y="55" class="q-s" text-anchor="middle">PID 1 in the container</text>
+          <rect x="618" y="16" width="164" height="48" rx="12" class="m" stroke-width="1.4"/><text x="700" y="38" class="q-t" text-anchor="middle">Open SSE stream</text><text x="700" y="55" class="q-s" text-anchor="middle">a request in flight</text>
+          <rect x="818" y="16" width="164" height="48" rx="12" class="c" stroke-width="1.4"/><text x="900" y="38" class="q-t" text-anchor="middle">lifespan</text><text x="900" y="55" class="q-s" text-anchor="middle">your startup/shutdown</text>
+          <line x1="100" y1="64" x2="100" y2="584" class="q-life"/><line x1="300" y1="64" x2="300" y2="584" class="q-life"/><line x1="500" y1="64" x2="500" y2="584" class="q-life"/><line x1="700" y1="64" x2="700" y2="584" class="q-life"/><line x1="900" y1="64" x2="900" y2="584" class="q-life"/>
+          <!-- 1 -->
+          <circle cx="114" cy="96" r="9" class="q-dot"/><text x="114" y="100" class="q-n" text-anchor="middle">1</text>
+          <text x="130" y="100" class="q-l">remove from endpoints</text>
+          <line x1="100" y1="112" x2="296" y2="112" class="q-ar" marker-end="url(#p9f4a)"/>
+          <!-- 2 -->
+          <rect x="22" y="132" width="262" height="52" rx="10" class="k" stroke-width="1.2"/>
+          <circle cx="40" cy="150" r="9" class="qd-k"/><text x="40" y="154" class="q-n" text-anchor="middle">2</text>
+          <text x="56" y="154" class="q-t">preStop: sleep 10 s</text>
+          <text x="38" y="174" class="q-s">the LB stops sending new requests</text>
+          <!-- 3 -->
+          <circle cx="114" cy="210" r="9" class="q-dot"/><text x="114" y="214" class="q-n" text-anchor="middle">3</text>
+          <text x="130" y="214" class="q-l q-halo">SIGTERM</text>
+          <line x1="100" y1="226" x2="496" y2="226" class="q-ar qs-k" marker-end="url(#p9f4a)"/>
+          <!-- 4 -->
+          <rect x="402" y="246" width="250" height="52" rx="10" class="k" stroke-width="1.2"/>
+          <circle cx="420" cy="264" r="9" class="qd-k"/><text x="420" y="268" class="q-n" text-anchor="middle">4</text>
+          <text x="436" y="268" class="q-t">stop accepting</text>
+          <text x="418" y="288" class="q-s">close listener, finish open requests</text>
+          <!-- 5 -->
+          <circle cx="682" cy="326" r="9" class="qd-m"/><text x="682" y="330" class="q-n" text-anchor="middle">5</text>
+          <text x="666" y="330" class="q-l q-halo" text-anchor="end">data: tokens keep flowing</text>
+          <line x1="696" y1="342" x2="304" y2="342" class="q-as qs-m" marker-end="url(#p9f4a)"/>
+          <text x="316" y="362" class="q-s q-halo">the user sees no interruption</text>
+          <!-- 6 -->
+          <circle cx="682" cy="392" r="9" class="qd-m"/><text x="682" y="396" class="q-n" text-anchor="middle">6</text>
+          <text x="666" y="396" class="q-l q-halo" text-anchor="end">done · response ends</text>
+          <line x1="696" y1="408" x2="504" y2="408" class="q-as" marker-end="url(#p9f4a)"/>
+          <!-- 7 -->
+          <circle cx="514" cy="436" r="9" class="q-dot"/><text x="514" y="440" class="q-n" text-anchor="middle">7</text>
+          <text x="530" y="440" class="q-l q-halo">no requests left → lifespan shutdown</text>
+          <line x1="500" y1="452" x2="896" y2="452" class="q-ar qs-c" marker-end="url(#p9f4a)"/>
+          <!-- 8 -->
+          <rect x="742" y="470" width="238" height="64" rx="10" class="c" stroke-width="1.2"/>
+          <circle cx="760" cy="488" r="9" class="qd-c"/><text x="760" y="492" class="q-n" text-anchor="middle">8</text>
+          <text x="776" y="492" class="q-t">close clients</text>
+          <text x="758" y="511" class="q-c">await claude.close()</text>
+          <text x="758" y="527" class="q-s">httpx and Milvus too</text>
+          <!-- 9 -->
+          <circle cx="482" cy="560" r="9" class="q-dot"/><text x="482" y="564" class="q-n" text-anchor="middle">9</text>
+          <text x="466" y="564" class="q-l q-halo" text-anchor="end">exit 0</text>
+          <line x1="496" y1="576" x2="104" y2="576" class="q-as qs-ok" marker-end="url(#p9f4a)"/>
+          <!-- rule band -->
+          <rect x="22" y="598" width="958" height="52" rx="10" class="w" stroke-width="1.1"/>
+          <text x="40" y="620" class="q-t">Budget: preStop + longest stream + cleanup &lt; grace period</text>
+          <text x="40" y="640" class="q-s">past --timeout-graceful-shutdown uvicorn cancels open streams; past the grace period the platform sends SIGKILL</text>
+          <!-- summary -->
+          <rect x="22" y="664" width="470" height="54" rx="10" class="q-okb" stroke-width="1.2"/>
+          <text x="40" y="686" class="q-t qe-ok">No dropped requests</text>
+          <text x="40" y="705" class="q-s">new traffic went elsewhere at step 1; old traffic finished</text>
+          <rect x="510" y="664" width="470" height="54" rx="10" class="g" stroke-width="1.2"/>
+          <text x="528" y="686" class="q-t">Why exec-form CMD matters</text>
+          <text x="528" y="705" class="q-s">shell form runs sh as PID 1, which does not forward SIGTERM</text>
+        </svg>
+      </div>
+      <figcaption><b>Drain, then clean up, then exit.</b> The lifespan shutdown runs only after uvicorn has finished (or given up on) the open requests, so clients are still open while the last stream uses them.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>main.py · lifespan owns the clients</span></div>
+<pre><code class="py">from contextlib import asynccontextmanager
+import anthropic, httpx
+from pymilvus import MilvusClient
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.claude = anthropic.AsyncAnthropic(
+        api_key=settings.anthropic_api_key.get_secret_value())
+    app.state.http = httpx.AsyncClient(timeout=30)
+    app.state.milvus = MilvusClient(uri=settings.milvus_uri)
+    app.state.embedder = await asyncio.to_thread(load_bge_m3)
+    yield
+    # runs after uvicorn has drained requests (or timed out)
+    await app.state.claude.close()
+    await app.state.http.aclose()
+    app.state.milvus.close()
+
+app = FastAPI(lifespan=lifespan)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">Kubernetes</span><span>the timing knobs</span></div>
+<pre><code class="sh">spec:
+  # must exceed 10 + 120 + cleanup
+  terminationGracePeriodSeconds: 150
+  containers:
+    - name: agent
+      lifecycle:
+        preStop:
+          exec:
+            # let the LB deregister first
+            command: ["sleep", "10"]
+      # CMD already has:
+      #   --timeout-graceful-shutdown 120
+      # and agent streams are capped below 120 s</code></pre></div>
+    </div>
+    <div class="read">
+      <ul>
+        <li><strong>Why the preStop sleep.</strong> Removing a pod from the balancer and sending SIGTERM happen at the same time, and the balancer takes a few seconds to notice. Without the sleep, uvicorn closes its socket while requests are still being routed to it, and those users get connection errors.</li>
+        <li><strong>Cap stream length.</strong> An SSE stream does not end just because the server is shutting down. Give the agent a hard time limit (an iteration cap already exists, <a href="part-5.html#s29-11">29.11</a>) that fits inside <code>--timeout-graceful-shutdown</code>. Anything still running at the timeout is cancelled; the client sees a stream without <code>done</code> and offers a retry (34.5).</li>
+        <li><strong>Re-raise <code>CancelledError</code></strong> in the stream generator (<a href="part-3.html#s24">24.5</a>), so a cancelled stream really stops and stops spending tokens.</li>
+      </ul>
+    </div>
+    <div class="note trap"><span class="tag">Trap</span><p><code>CMD uvicorn src.main:app</code> (shell form, no brackets) runs <code>/bin/sh -c "uvicorn …"</code>. The shell becomes PID 1 and does not pass SIGTERM on to uvicorn, so nothing drains: the platform waits out the whole grace period, then kills everything mid-stream. Always use the JSON-array form. Shell scripts used as entrypoints must end with <code>exec uvicorn …</code> for the same reason.</p></div>
+
+    <!-- ───────────── 34.7 ───────────── -->
+    <h3 id="s34-7">34.7 Health checks: liveness, readiness, startup</h3>
+    <div class="read">
+      <p>Three probes answer three different questions, and they fail differently: a failed <strong>liveness</strong> probe restarts the container, a failed <strong>readiness</strong> probe only takes it out of the load balancer. Mixing them up is how one slow dependency restarts your whole fleet.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 420" style="min-width:880px" role="img"
+          aria-label="Three probe columns. The startup probe asks whether the container has finished booting: it checks that GET /livez answers at all and allows several minutes for the model to load; while it fails, the other probes wait, and if it never passes the container is restarted. The liveness probe asks whether the process is stuck: it checks GET /livez with no dependencies and expects the event loop to answer within a second; on failure the container is killed and replaced. The readiness probe asks whether the replica should get traffic: it checks GET /readyz, meaning the model is loaded and Milvus is reachable, and never calls Claude; on failure the replica is removed from the load balancer but not restarted. A band warns never to call Claude in a probe.">
+          <defs><marker id="p9f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="16" width="306" height="316" rx="14" class="band"/>
+          <text x="38" y="42" class="q-t">Startup probe</text><text x="38" y="60" class="q-s">has it finished booting?</text>
+          <rect x="347" y="16" width="306" height="316" rx="14" class="band"/>
+          <text x="363" y="42" class="q-t">Liveness probe</text><text x="363" y="60" class="q-s">is the process stuck?</text>
+          <rect x="672" y="16" width="306" height="316" rx="14" class="band"/>
+          <text x="688" y="42" class="q-t">Readiness probe</text><text x="688" y="60" class="q-s">should it get traffic right now?</text>
+          <!-- checks -->
+          <rect x="38" y="78" width="274" height="84" rx="12" class="c" stroke-width="1.3"/>
+          <text x="54" y="104" class="q-c">GET /livez answers at all</text><text x="54" y="126" class="q-s">port opens only after lifespan</text><text x="54" y="144" class="q-s">allow minutes for model load</text>
+          <rect x="363" y="78" width="274" height="84" rx="12" class="c" stroke-width="1.3"/>
+          <text x="379" y="104" class="q-c">GET /livez · no dependencies</text><text x="379" y="126" class="q-s">the event loop answers quickly</text><text x="379" y="144" class="q-s">cheap, constant, boring</text>
+          <rect x="688" y="78" width="274" height="84" rx="12" class="c" stroke-width="1.3"/>
+          <text x="704" y="104" class="q-c">GET /readyz</text><text x="704" y="126" class="q-s">model loaded · Milvus reachable</text><text x="704" y="144" class="q-s">config valid · never calls Claude</text>
+          <!-- fails -->
+          <line x1="175" y1="162" x2="175" y2="216" class="q-ar qs-w" marker-end="url(#p9f5a)"/>
+          <text x="187" y="194" class="q-s">fails too long</text>
+          <line x1="500" y1="162" x2="500" y2="216" class="q-ar qs-w" marker-end="url(#p9f5a)"/>
+          <text x="512" y="194" class="q-s">fails 3 times</text>
+          <line x1="825" y1="162" x2="825" y2="216" class="q-ar qs-g" marker-end="url(#p9f5a)"/>
+          <text x="837" y="194" class="q-s">fails</text>
+          <rect x="38" y="220" width="274" height="92" rx="12" class="w" stroke-width="1.3"/>
+          <text x="54" y="248" class="q-t">Container restarted</text><text x="54" y="270" class="q-s">until it passes, liveness and</text><text x="54" y="288" class="q-s">readiness do not run at all</text>
+          <rect x="363" y="220" width="274" height="92" rx="12" class="w" stroke-width="1.3"/>
+          <text x="379" y="248" class="q-t">Container restarted</text><text x="379" y="270" class="q-s">killed and replaced</text><text x="379" y="288" class="q-s">in-flight requests are lost</text>
+          <rect x="688" y="220" width="274" height="92" rx="12" class="g" stroke-width="1.3"/>
+          <text x="704" y="248" class="q-t">Removed from the balancer</text><text x="704" y="270" class="q-s">not restarted, keeps running</text><text x="704" y="288" class="q-s">back in rotation when it passes</text>
+          <!-- band -->
+          <rect x="22" y="352" width="958" height="52" rx="10" class="w" stroke-width="1.1"/>
+          <text x="40" y="374" class="q-t">Never call Claude (or any paid API) in a probe</text>
+          <text x="40" y="393" class="q-s">probes run every few seconds on every replica: that is real cost, rate-limit pressure, and an Anthropic blip would mark the whole fleet unready</text>
+        </svg>
+      </div>
+      <figcaption><b>Liveness restarts, readiness reroutes.</b> Put dependencies only in readiness, keep liveness trivial, and let a startup probe cover the slow model load so liveness does not kill a container that is still booting.</figcaption>
+    </figure>
+
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>health.py</span></div>
+<pre><code class="py">import asyncio
+from fastapi import APIRouter, HTTPException, Request
+
+router = APIRouter()
+
+@router.get("/livez")
+async def livez():
+    return {"ok": True}    # no I/O: the loop is alive
+
+@router.get("/readyz")
+async def readyz(request: Request):
+    st = request.app.state
+    if getattr(st, "embedder", None) is None:
+        raise HTTPException(503, "model not loaded")
+    try:
+        # MilvusClient is sync: off the loop, short deadline
+        await asyncio.wait_for(
+            asyncio.to_thread(st.milvus.has_collection,
+                              settings.milvus_collection),
+            timeout=1.0)
+    except Exception:
+        raise HTTPException(503, "milvus unreachable")
+    return {"ok": True}</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">Kubernetes</span><span>probes</span></div>
+<pre><code class="sh">startupProbe:
+  httpGet: { path: /livez, port: 8000 }
+  periodSeconds: 5
+  failureThreshold: 60   # 5 min for BGE-M3
+livenessProbe:
+  httpGet: { path: /livez, port: 8000 }
+  periodSeconds: 10
+  timeoutSeconds: 2
+  failureThreshold: 3
+readinessProbe:
+  httpGet: { path: /readyz, port: 8000 }
+  periodSeconds: 5
+  timeoutSeconds: 2
+  failureThreshold: 2</code></pre></div>
+    </div>
+    <div class="note trap"><span class="tag">Trap</span><p><strong>Shared dependencies in readiness fail every replica at once.</strong> If Milvus goes down, every pod turns unready together and the balancer has nowhere to send traffic: a total outage instead of degraded answers. Section 26.2 already describes the degraded mode ("Milvus unreachable, fell back to no RAG"). If your service can answer without retrieval, keep Milvus out of <code>/readyz</code> and alert on it instead. Put in readiness only what makes <em>this</em> replica unable to serve: the model not loaded yet, the config broken.</p></div>
+    <div class="note tip"><span class="tag">Do this</span><p>A failing liveness probe is often the blocking bug from <a href="part-3.html#s22">section 22</a> in disguise. If a sync embedding call holds the event loop for longer than <code>timeoutSeconds</code>, even <code>/livez</code> cannot answer and the platform restarts a healthy but blocked process. Fix the blocking call; do not raise the timeout.</p></div>
+
+    <!-- ───────────── 34.8 ───────────── -->
+    <h3 id="s34-8">34.8 CI/CD pipeline</h3>
+    <div class="read">
+      <p>The rule is <strong>build once, promote the same artifact</strong>. CI builds one image per commit and tags it with the git SHA. Staging and production run that exact image; only environment variables differ. Rebuilding for production means production runs something you never tested, because base images and unpinned tools drift between builds.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 392" style="min-width:880px" role="img"
+          aria-label="CI/CD pipeline in five stages. One, check: ruff, type checking, pytest, pip-audit and a secret scan. Two, build: docker build once and tag the image with the git SHA. Three, push: send the image to the registry and scan it. Four, staging: deploy that SHA, run a smoke test and the agent eval suite. Five, production: promote the same SHA with a canary, then to 100 percent. A shared band says one artifact is built once and promoted everywhere, with only environment variables differing. Three consequences sit below: uv.lock is the contract checked with uv lock --check and uv sync --frozen; evals are a gate that stops the pipeline below a threshold; and rollback means redeploying an old SHA, never rebuilding.">
+          <defs><marker id="p9f6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="30" class="q-t">One pipeline per commit</text>
+          <rect x="22" y="44" width="174" height="92" rx="12" class="q-card"/>
+          <circle cx="44" cy="68" r="11" class="qd-c"/><text x="44" y="72" class="q-n" text-anchor="middle">1</text><text x="64" y="73" class="q-h">Check</text>
+          <text x="40" y="98" class="q-s">ruff, types, pytest</text><text x="40" y="116" class="q-s">pip-audit, secrets</text>
+          <rect x="218" y="44" width="174" height="92" rx="12" class="q-card"/>
+          <circle cx="240" cy="68" r="11" class="qd-k"/><text x="240" y="72" class="q-n" text-anchor="middle">2</text><text x="260" y="73" class="q-h">Build</text>
+          <text x="236" y="98" class="q-s">docker build, once</text><text x="236" y="116" class="q-s">tag = git SHA</text>
+          <rect x="414" y="44" width="174" height="92" rx="12" class="q-card"/>
+          <circle cx="436" cy="68" r="11" class="qd-d"/><text x="436" y="72" class="q-n" text-anchor="middle">3</text><text x="456" y="73" class="q-h">Push</text>
+          <text x="432" y="98" class="q-s">to the registry</text><text x="432" y="116" class="q-s">scan the image</text>
+          <rect x="610" y="44" width="174" height="92" rx="12" class="q-card"/>
+          <circle cx="632" cy="68" r="11" class="qd-m"/><text x="632" y="72" class="q-n" text-anchor="middle">4</text><text x="652" y="73" class="q-h">Staging</text>
+          <text x="628" y="98" class="q-s">deploy SHA, smoke</text><text x="628" y="116" class="q-s">+ agent eval suite</text>
+          <rect x="806" y="44" width="174" height="92" rx="12" class="q-okb" stroke-width="1.4"/>
+          <circle cx="828" cy="68" r="11" class="qd-ok"/><text x="828" y="72" class="q-n" text-anchor="middle">5</text><text x="848" y="73" class="q-h qe-ok">Production</text>
+          <text x="824" y="98" class="q-s">promote same SHA</text><text x="824" y="116" class="q-s">canary, then 100%</text>
+          <line x1="196" y1="90" x2="214" y2="90" class="q-ar" marker-end="url(#p9f6a)"/>
+          <line x1="392" y1="90" x2="410" y2="90" class="q-ar" marker-end="url(#p9f6a)"/>
+          <line x1="588" y1="90" x2="606" y2="90" class="q-ar" marker-end="url(#p9f6a)"/>
+          <line x1="784" y1="90" x2="802" y2="90" class="q-ar qs-ok" marker-end="url(#p9f6a)"/>
+          <!-- band -->
+          <line x1="305" y1="136" x2="305" y2="168" class="q-ar qs-k" marker-end="url(#p9f6a)"/>
+          <text x="317" y="158" class="q-s">image</text>
+          <line x1="697" y1="172" x2="697" y2="140" class="q-ar qs-k" marker-end="url(#p9f6a)"/>
+          <line x1="893" y1="172" x2="893" y2="140" class="q-ar qs-k" marker-end="url(#p9f6a)"/>
+          <text x="795" y="158" class="q-s q-halo" text-anchor="middle">same image</text>
+          <rect x="22" y="172" width="956" height="70" rx="12" class="k" stroke-width="1.3"/>
+          <text x="40" y="200" class="q-t">One artifact: agent@sha256:… built once, promoted everywhere</text>
+          <text x="40" y="222" class="q-s">staging and production run the same bytes · only env vars differ (secrets, URLs, the model canary percentage)</text>
+          <line x1="175" y1="242" x2="175" y2="278" class="q-ar qs-d" marker-end="url(#p9f6a)"/>
+          <line x1="500" y1="242" x2="500" y2="278" class="q-ar qs-m" marker-end="url(#p9f6a)"/>
+          <line x1="825" y1="242" x2="825" y2="278" class="q-as qs-w" marker-end="url(#p9f6a)"/>
+          <rect x="22" y="282" width="306" height="92" rx="12" class="d" stroke-width="1.3"/>
+          <text x="40" y="310" class="q-h">uv.lock is the contract</text><text x="40" y="332" class="q-s">CI: uv lock --check, uv sync --frozen</text><text x="40" y="350" class="q-s">a stale lock fails the build</text>
+          <rect x="347" y="282" width="306" height="92" rx="12" class="m" stroke-width="1.3"/>
+          <text x="365" y="310" class="q-h">Evals are a gate</text><text x="365" y="332" class="q-s">below the threshold → pipeline stops</text><text x="365" y="350" class="q-s">scores stored per SHA</text>
+          <rect x="672" y="282" width="306" height="92" rx="12" class="w" stroke-width="1.3"/>
+          <text x="690" y="310" class="q-h">Rollback = an older SHA</text><text x="690" y="332" class="q-s">redeploy it, never rebuild it</text><text x="690" y="350" class="q-s">keep the last N images</text>
+        </svg>
+      </div>
+      <figcaption><b>The SHA is the release.</b> Every gate (tests, scans, smoke test, evals) is a verdict on one image, and that verdict stays true only if production runs the same image.</figcaption>
+    </figure>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-sh">GitHub Actions</span><span>.github/workflows/ci.yml (sketch)</span></div>
+<pre><code class="sh">name: ci
+on: { push: { branches: [main] }, pull_request: {} }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6        # check the current major version
+      - run: uv lock --check                # pyproject.toml and uv.lock agree
+      - run: uv sync --frozen               # exactly the lock, dev deps included
+      - run: uv run ruff check . &amp;&amp; uv run ruff format --check .
+      - run: uvx pyright src/
+      - run: uv run pytest -q               # Claude is mocked here (27.5)
+      - run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt &gt; req.txt
+          uvx pip-audit -r req.txt
+      - run: uvx --from detect-secrets detect-secrets-hook --baseline .secrets.baseline $(git ls-files)
+
+  image:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          tags: registry.example.com/agent:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # deploy-staging → smoke test → eval suite → promote: see 34.9 and 34.10</code></pre></div>
+    <div class="read">
+      <ul>
+        <li><strong><code>uv lock --check</code></strong> fails when someone edited <code>pyproject.toml</code> without re-locking. <code>uv sync --frozen</code> then installs the lock without re-resolving. Together they guarantee CI tests the dependency set the image will contain. (<code>uv sync --locked</code> does both in one step.)</li>
+        <li><strong>Unit tests mock Claude</strong> (<a href="part-4.html#s27-7">27.7</a>): fast, free, deterministic. The <strong>eval suite</strong> calls the real model against staging, so it costs money and runs once per release candidate, not on every pull request.</li>
+        <li><strong>Smoke test</strong> staging through its real hostname: <code>/readyz</code> returns 200, one short chat streams a first token within a few seconds and ends with <code>done</code>.</li>
+        <li><strong>Promote</strong> means pointing production at the same tag (better: the same image digest, <code>agent@sha256:…</code>), usually by committing the new tag to the deployment manifests (GitOps) or by a deploy job.</li>
+      </ul>
+    </div>
+    <div class="note js"><span class="tag">If you know JS</span><p><code>uv lock --check</code> plus <code>uv sync --frozen</code> is <code>npm ci</code>: fail if the lock is out of date, install exactly the lock. Vercel's "preview deployment, then promote to production" is the same build-once idea, except there you promoted a build Vercel made; here you promote an image tag.</p></div>
+
+    <!-- ───────────── 34.9 ───────────── -->
+    <h3 id="s34-9">34.9 Release strategies and rollback</h3>
+    <div class="tbl"><table><thead><tr><th>Strategy</th><th>How it works</th><th>Good for</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>Rolling</td><td>replace pods a few at a time (<code>maxSurge</code>, <code>maxUnavailable</code>); readiness gates each step</td><td>the default for routine code changes</td><td>old and new run side by side for minutes</td></tr>
+        <tr><td>Blue-green</td><td>start a full new set (green) next to the old (blue), switch all traffic at once</td><td>instant, total rollback by switching back</td><td>double capacity during the switch</td></tr>
+        <tr><td>Canary</td><td>send a small share of traffic (1–5%) to the new version, compare metrics, then ramp up</td><td>model, prompt and agent-behaviour changes</td><td>needs good metrics and a traffic splitter</td></tr>
+      </tbody></table></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 312" style="min-width:880px" role="img"
+          aria-label="Canary rollout in five steps. One, deploy the canary: the new SHA on one replica with 5 percent of traffic. Two, watch it for a fixed window against the baseline. Three, compare error rate, p95 latency, time to first token, cost per request and eval scores. Four, ramp up to 25 then 50 percent, re-checking at each step. Five, promote to 100 percent, keeping the old version for rollback. If a metric regresses at step three or four, roll back by routing all traffic to the old SHA, which takes seconds and needs no rebuild.">
+          <defs><marker id="p9f7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="30" class="q-t">Canary · let 5% of users find the problem first</text>
+          <rect x="22" y="44" width="170" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <text x="38" y="68" class="q-idx">1</text><text x="38" y="90" class="q-h">Deploy canary</text>
+          <text x="38" y="112" class="q-s">new SHA, 1 replica</text><text x="38" y="129" class="q-s">5% of traffic</text><text x="38" y="146" class="q-s">old SHA serves 95%</text>
+          <rect x="216" y="44" width="170" height="124" rx="12" class="q-card"/>
+          <text x="232" y="68" class="q-idx">2</text><text x="232" y="90" class="q-h">Watch</text>
+          <text x="232" y="112" class="q-s">fixed window</text><text x="232" y="129" class="q-s">e.g. 30 minutes</text><text x="232" y="146" class="q-s">split by version</text>
+          <rect x="410" y="44" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="426" y="68" class="q-idx">3</text><text x="426" y="90" class="q-h">Compare</text>
+          <text x="426" y="112" class="q-s">errors · p95 · TTFT</text><text x="426" y="129" class="q-s">cost per request</text><text x="426" y="146" class="q-s">eval / feedback score</text>
+          <rect x="604" y="44" width="170" height="124" rx="12" class="q-card"/>
+          <text x="620" y="68" class="q-idx">4</text><text x="620" y="90" class="q-h">Ramp up</text>
+          <text x="620" y="112" class="q-s">25% → 50%</text><text x="620" y="129" class="q-s">re-check each step</text><text x="620" y="146" class="q-s">automated if possible</text>
+          <rect x="808" y="44" width="170" height="124" rx="12" class="q-okb" stroke-width="1.4"/>
+          <text x="824" y="68" class="q-idx qe-ok">5</text><text x="824" y="90" class="q-h qe-ok">Promote</text>
+          <text x="824" y="112" class="q-s">100% on new SHA</text><text x="824" y="129" class="q-s">old image kept</text><text x="824" y="146" class="q-s">for rollback</text>
+          <line x1="192" y1="106" x2="212" y2="106" class="q-ar" marker-end="url(#p9f7a)"/>
+          <line x1="386" y1="106" x2="406" y2="106" class="q-ar" marker-end="url(#p9f7a)"/>
+          <line x1="580" y1="106" x2="600" y2="106" class="q-ar" marker-end="url(#p9f7a)"/>
+          <line x1="774" y1="106" x2="804" y2="106" class="q-ar qs-ok" marker-end="url(#p9f7a)"/>
+          <!-- rollback -->
+          <line x1="470" y1="168" x2="470" y2="228" class="q-as qs-w" marker-end="url(#p9f7a)"/>
+          <text x="458" y="204" class="q-s q-halo" text-anchor="end">a metric regresses</text>
+          <line x1="690" y1="168" x2="690" y2="228" class="q-as qs-w" marker-end="url(#p9f7a)"/>
+          <text x="702" y="204" class="q-s q-halo">or here</text>
+          <rect x="410" y="232" width="364" height="60" rx="10" class="w" stroke-width="1.2"/>
+          <text x="426" y="256" class="q-t">Roll back: 100% to the old SHA</text>
+          <text x="426" y="276" class="q-s">a routing change, seconds, no rebuild</text>
+          <path d="M410,262 H107 V172" class="q-as qs-w" marker-end="url(#p9f7a)"/>
+          <text x="258" y="252" class="q-s q-halo" text-anchor="middle">fix, then a new canary</text>
+        </svg>
+      </div>
+      <figcaption><b>A canary is a controlled comparison.</b> Old and new serve real traffic at the same time, so differences in errors, latency and cost are visible before most users meet the new version.</figcaption>
+    </figure>
+
+    <div class="read">
+      <p><strong>Versioning.</strong> Every image is tagged with its git SHA; that is what you deploy and roll back to. Human-facing releases get a semver git tag (<code>v1.4.0</code>) and a changelog entry, and CI can add the semver tag to the same image so <code>agent:v1.4.0</code> and <code>agent:3f9c2e1</code> are the same digest. For a service (not a library), semver mostly communicates intent: a major bump means the API or SSE contract changed.</p>
+      <p><strong>Rollback is redeploying the previous image</strong> (<code>kubectl rollout undo deployment/agent</code>, or a routing change in a canary tool). It only works if the old code can run against today's config, data and clients. That is the <strong>expand / contract</strong> rule: first ship a version that accepts both the old and the new shape (expand), migrate, and only remove the old shape in a later release (contract).</p>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Change</th><th>Expand (release 1)</th><th>Contract (release 2+)</th></tr></thead>
+      <tbody>
+        <tr><td>New setting</td><td>add it with a default, so the old manifest still boots</td><td>make it required once every environment sets it</td></tr>
+        <tr><td>SSE event type</td><td>add <code>{"type": "tool_status"}</code>; clients ignore unknown types</td><td>remove an old type only after every client stops using it</td></tr>
+        <tr><td>Request field</td><td>accept both <code>session_id</code> and the new name</td><td>drop the old name after the frontend ships</td></tr>
+        <tr><td>Vector collection</td><td>build the new collection next to the old (34.11)</td><td>drop the old collection after the rollback window</td></tr>
+      </tbody></table></div>
+    <div class="note js"><span class="tag">If you know JS</span><p>The SSE event stream is an API contract with your frontend, and the browser tab may be running last week's bundle. Make the client's frame loop (<a href="part-3.html#s24">24.4</a>) ignore unknown <code>type</code> values, so the backend can add event types without breaking older bundles.</p></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Write the rollback trigger down <strong>before</strong> the release: "roll back if the 5xx rate goes above 2% or p95 time to first token above 4 s for 10 minutes". Deciding during an incident is slower and biased toward "wait a bit longer".</p></div>
+
+    <!-- ───────────── 34.10 ───────────── -->
+    <h3 id="s34-10">34.10 Releasing prompt and model changes</h3>
+    <div class="read">
+      <p>In an agent service, behaviour lives in three places besides the Python code: the <strong>system prompt</strong>, the <strong>model id</strong>, and the <strong>tool schemas</strong> (names, descriptions, parameters). A one-word prompt edit can change every answer; a model change can change cost, latency and tool-calling habits at once. Treat each as a release: versioned, reviewed, gated, rolled out gradually, reversible.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 312" style="min-width:880px" role="img"
+          aria-label="A prompt or model change released in five steps. One, the change: a prompt file, a model id or a tool schema. Two, a pull request where the prompt diff is reviewed like code. Three, the eval gate: the golden set is run and the score must stay at or above the baseline. Four, a canary flag sends 5 percent of users to the new prompt or model version. Five, promote when both cost and quality hold. If the eval score drops or the canary's cost per request rises too much, the change is blocked, fixed and iterated from step one.">
+          <defs><marker id="p9f8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="22" y="30" class="q-t">A prompt edit is a release · same path as code</text>
+          <rect x="22" y="44" width="170" height="124" rx="12" class="m" stroke-width="1.3"/>
+          <text x="38" y="68" class="q-idx">1</text><text x="38" y="90" class="q-h">Change</text>
+          <text x="38" y="112" class="q-s">prompt file</text><text x="38" y="129" class="q-s">model id</text><text x="38" y="146" class="q-s">or tool schema</text>
+          <rect x="216" y="44" width="170" height="124" rx="12" class="q-card"/>
+          <text x="232" y="68" class="q-idx">2</text><text x="232" y="90" class="q-h">Pull request</text>
+          <text x="232" y="112" class="q-s">prompt lives in git</text><text x="232" y="129" class="q-s">diff reviewed</text><text x="232" y="146" class="q-s">like code</text>
+          <rect x="410" y="44" width="170" height="124" rx="12" class="k" stroke-width="2.2"/>
+          <text x="426" y="68" class="q-idx">3</text><text x="426" y="90" class="q-h">Eval gate</text>
+          <text x="426" y="112" class="q-s">golden set run</text><text x="426" y="129" class="q-s">score ≥ baseline</text><text x="426" y="146" class="q-s">tokens compared</text>
+          <rect x="604" y="44" width="170" height="124" rx="12" class="q-card"/>
+          <text x="620" y="68" class="q-idx">4</text><text x="620" y="90" class="q-h">Canary flag</text>
+          <text x="620" y="112" class="q-s">5% of users</text><text x="620" y="129" class="q-s">version in logs</text><text x="620" y="146" class="q-s">cost + quality</text>
+          <rect x="808" y="44" width="170" height="124" rx="12" class="q-okb" stroke-width="1.4"/>
+          <text x="824" y="68" class="q-idx qe-ok">5</text><text x="824" y="90" class="q-h qe-ok">Promote</text>
+          <text x="824" y="112" class="q-s">flag to 100%</text><text x="824" y="129" class="q-s">new default in</text><text x="824" y="146" class="q-s">settings, in git</text>
+          <line x1="192" y1="106" x2="212" y2="106" class="q-ar" marker-end="url(#p9f8a)"/>
+          <line x1="386" y1="106" x2="406" y2="106" class="q-ar" marker-end="url(#p9f8a)"/>
+          <line x1="580" y1="106" x2="600" y2="106" class="q-ar" marker-end="url(#p9f8a)"/>
+          <line x1="774" y1="106" x2="804" y2="106" class="q-ar qs-ok" marker-end="url(#p9f8a)"/>
+          <line x1="470" y1="168" x2="470" y2="228" class="q-as qs-w" marker-end="url(#p9f8a)"/>
+          <text x="458" y="204" class="q-s q-halo" text-anchor="end">score drops</text>
+          <line x1="690" y1="168" x2="690" y2="228" class="q-as qs-w" marker-end="url(#p9f8a)"/>
+          <text x="702" y="204" class="q-s q-halo">cost per request +30%</text>
+          <rect x="410" y="232" width="364" height="60" rx="10" class="w" stroke-width="1.2"/>
+          <text x="426" y="256" class="q-t">Blocked: flag off, nothing to roll back</text>
+          <text x="426" y="276" class="q-s">old prompt and model never stopped serving</text>
+          <path d="M410,262 H107 V172" class="q-as qs-w" marker-end="url(#p9f8a)"/>
+          <text x="258" y="252" class="q-s q-halo" text-anchor="middle">iterate</text>
+        </svg>
+      </div>
+      <figcaption><b>Evals are the tests for behaviour.</b> Unit tests with a mocked Claude cannot tell you whether a new prompt answers better; a golden set run against the real model can.</figcaption>
+    </figure>
+
+    <div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>versioned prompt + model canary</span></div>
+<pre><code class="py">import hashlib
+from pathlib import Path
+
+SYSTEM_PROMPT = Path("prompts/system.md").read_text()
+PROMPT_VERSION = hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:8]
+
+class Settings(BaseSettings):
+    claude_model: str = "claude-sonnet-4-6"       # pinned, explicit id
+    claude_model_next: str | None = None           # e.g. "claude-sonnet-5-5"
+    model_canary_percent: int = 0                  # 0..100
+
+def pick_model(user_id: str) -&gt; str:
+    # stable per user: the same user always lands in the same bucket
+    bucket = int(hashlib.sha256(user_id.encode()).hexdigest(), 16) % 100
+    if settings.claude_model_next and bucket &lt; settings.model_canary_percent:
+        return settings.claude_model_next
+    return settings.claude_model
+
+# log both on every request, so dashboards can split by them
+log.info("agent_request", model=model, prompt_version=PROMPT_VERSION)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>the eval gate in the pipeline</span></div>
+<pre><code class="sh"># runs against staging, real model, after the smoke test
+# evals.run is your own eval runner (a sketch, not a published tool)
+uv run python -m evals.run \
+    --base-url "$STAGING_URL" \
+    --cases evals/golden.jsonl \
+    --baseline evals/baseline.json \
+    --min-score 0.85 \
+    --max-cost-increase 0.20
+# exit code != 0  →  the pipeline stops, nothing is promoted
+
+# evals/golden.jsonl: 50–200 real questions, each with
+# expected facts / tool calls, graded by checks or an LLM judge</code></pre></div>
+    </div>
+    <div class="read">
+      <ul>
+        <li><strong>Pin the model id.</strong> Use the explicit id (<code>claude-sonnet-4-6</code>) from settings, never a "latest" alias you do not control. Moving to a new model is then a visible diff in git.</li>
+        <li><strong>Prompts are files in git</strong>, not strings in a database edited from an admin page. You get review, history, blame, and <code>PROMPT_VERSION</code> in every log line.</li>
+        <li><strong>Tool schema changes are API changes</strong> for the model: a renamed parameter or a reworded description changes how often and how well tools are called. Run the evals that exercise tools.</li>
+        <li><strong>Compare cost, not just quality.</strong> A new model or a longer prompt can raise tokens per request. Gate on cost per request as well as score, and read it per version on the canary dashboard.</li>
+        <li><strong>Expect a short cost bump right after a switch.</strong> Prompt caching is keyed on the exact prefix and the model, so a new prompt or model starts with a cold cache. Compare cost after the cache has warmed up.</li>
+      </ul>
+    </div>
+    <div class="note trap"><span class="tag">Trap</span><p>New models often change request rules, not just quality: parameters that were accepted can return 400 on a newer model (thinking settings, forced <code>tool_choice</code>, sampling parameters). Read the migration notes for the target model and run the full eval suite against staging before even a 1% canary, so the canary measures quality and not crashes.</p></div>
+
+    <!-- ───────────── 34.11 ───────────── -->
+    <h3 id="s34-11">34.11 Data migrations for the vector store</h3>
+    <div class="read">
+      <p>Vectors from two embedding models are not comparable: a query embedded with model B searched against documents embedded with model A returns nonsense, with no error. So <strong>changing the embedding model</strong> (or its dimension, or the chunking) <strong>means re-embedding every document</strong>. Never do that in place: build a new collection next to the old one, fill it, verify it, then switch an <strong>alias</strong> in one step. The app only ever queries the alias.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 404" style="min-width:880px" role="img"
+          aria-label="Re-indexing in three stages. Stage one, today: the app embeds queries with the old model and searches the alias docs, which points to collection docs_v1, built with the old model. Stage two, backfill and verify: the alias still points to docs_v1 and the app is unchanged, while a re-embed job writes every document with the new model into a new collection docs_v2. Stage three, swap the alias: the app now embeds queries with the new model, and the alias docs points to docs_v2; docs_v1 is kept for a while for rollback. A band notes that the app never names a collection, the swap is one alter_alias call, and rollback is swapping back.">
+          <defs><marker id="p9f9a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="16" width="306" height="296" rx="14" class="band"/>
+          <text x="38" y="42" class="q-t">1 · Today</text>
+          <rect x="347" y="16" width="306" height="296" rx="14" class="band"/>
+          <text x="363" y="42" class="q-t">2 · Backfill and verify</text>
+          <rect x="672" y="16" width="306" height="296" rx="14" class="band"/>
+          <text x="688" y="42" class="q-t">3 · Swap the alias</text>
+          <!-- panel 1 -->
+          <rect x="38" y="60" width="274" height="56" rx="12" class="c" stroke-width="1.3"/>
+          <text x="54" y="84" class="q-t">App</text><text x="54" y="104" class="q-s">old model embeds the query</text>
+          <rect x="105" y="150" width="140" height="40" rx="20" class="k" stroke-width="1.3"/>
+          <text x="175" y="175" class="q-c" text-anchor="middle">alias: docs</text>
+          <rect x="38" y="226" width="274" height="64" rx="12" class="d" stroke-width="2.2"/>
+          <text x="54" y="252" class="q-c">docs_v1</text><text x="54" y="273" class="q-s">old model · serving</text>
+          <line x1="175" y1="116" x2="175" y2="146" class="q-ar" marker-end="url(#p9f9a)"/>
+          <text x="187" y="136" class="q-s">search</text>
+          <line x1="175" y1="190" x2="175" y2="222" class="q-ar qs-k" marker-end="url(#p9f9a)"/>
+          <text x="187" y="210" class="q-s">points to</text>
+          <!-- panel 2 -->
+          <rect x="363" y="60" width="274" height="56" rx="12" class="c" stroke-width="1.3"/>
+          <text x="379" y="84" class="q-t">App</text><text x="379" y="104" class="q-s">unchanged, still the old model</text>
+          <rect x="369" y="150" width="120" height="40" rx="20" class="k" stroke-width="1.3"/>
+          <text x="429" y="175" class="q-c" text-anchor="middle">alias: docs</text>
+          <rect x="363" y="226" width="133" height="64" rx="12" class="d" stroke-width="2.2"/>
+          <text x="377" y="252" class="q-c">docs_v1</text><text x="377" y="273" class="q-s">still serving</text>
+          <rect x="507" y="142" width="130" height="56" rx="12" class="x" stroke-width="1.3"/>
+          <text x="519" y="166" class="q-t">re-embed job</text><text x="519" y="185" class="q-s">new model</text>
+          <rect x="507" y="226" width="130" height="64" rx="12" class="d" stroke-width="1.2" stroke-dasharray="5 4"/>
+          <text x="521" y="252" class="q-c">docs_v2</text><text x="521" y="273" class="q-s">filling up</text>
+          <line x1="429" y1="116" x2="429" y2="146" class="q-ar" marker-end="url(#p9f9a)"/>
+          <line x1="429" y1="190" x2="429" y2="222" class="q-ar qs-k" marker-end="url(#p9f9a)"/>
+          <line x1="572" y1="198" x2="572" y2="222" class="q-as qs-x" marker-end="url(#p9f9a)"/>
+          <text x="584" y="215" class="q-s q-halo">writes</text>
+          <!-- panel 3 -->
+          <rect x="688" y="60" width="274" height="56" rx="12" class="c" stroke-width="1.3"/>
+          <text x="704" y="84" class="q-t">App</text><text x="704" y="104" class="q-s">new model embeds the query</text>
+          <rect x="844" y="150" width="120" height="40" rx="20" class="k" stroke-width="1.3"/>
+          <text x="904" y="175" class="q-c" text-anchor="middle">alias: docs</text>
+          <rect x="688" y="226" width="133" height="64" rx="12" class="g" stroke-width="1.2"/>
+          <text x="702" y="252" class="q-c">docs_v1</text><text x="702" y="273" class="q-s">kept for rollback</text>
+          <rect x="831" y="226" width="133" height="64" rx="12" class="q-okb" stroke-width="2.2"/>
+          <text x="845" y="252" class="q-c">docs_v2</text><text x="845" y="273" class="q-s">serving</text>
+          <path d="M825,116 C825,134 904,128 904,146" class="q-ar" marker-end="url(#p9f9a)"/>
+          <line x1="904" y1="190" x2="904" y2="222" class="q-ar qs-ok" marker-end="url(#p9f9a)"/>
+          <text x="892" y="212" class="q-s q-halo" text-anchor="end">moved by alter_alias</text>
+          <!-- band -->
+          <rect x="22" y="334" width="958" height="52" rx="10" class="k" stroke-width="1.2"/>
+          <text x="40" y="356" class="q-t">The app never names a collection, only the alias</text>
+          <text x="40" y="375" class="q-s">the swap is one alter_alias call · rollback is swapping back · the query model must switch in the same release as the alias</text>
+        </svg>
+      </div>
+      <figcaption><b>Re-index beside, never in place.</b> Users keep querying a complete, consistent collection the whole time, and going back is as cheap as going forward.</figcaption>
+    </figure>
+
+    <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>pymilvus · new collection, backfill, verify, swap</span></div>
+<pre><code class="py">from pymilvus import MilvusClient
+client = MilvusClient(uri=settings.milvus_uri, token=settings.milvus_token.get_secret_value())
+
+# once, long before: the app queries "docs", which points at docs_v1
+client.create_alias(collection_name="docs_v1", alias="docs")
+
+# 1. new collection with the new model's dimension and index
+client.create_collection("docs_v2", schema=schema_v2, index_params=index_v2)
+
+# 2. backfill from the SOURCE documents (not from old vectors), in batches (30.4)
+for batch in iter_source_documents(batch_size=64):
+    vectors = embed_new_model([d.text for d in batch])
+    client.insert("docs_v2", [row(d, v) for d, v in zip(batch, vectors)])
+# documents added meanwhile: dual-write to both, or re-run for updated_at &gt; start
+
+# 3. verify before switching
+assert count("docs_v2") == count("docs_v1")
+assert recall_at_k(golden_queries, collection="docs_v2", model="new") &gt;= baseline
+
+# 4. swap in one call; rollback = point it back at docs_v1
+client.alter_alias(collection_name="docs_v2", alias="docs")
+
+# 5. days later, after the rollback window
+client.drop_collection("docs_v1")</code></pre></div>
+    <div class="note trap"><span class="tag">Trap</span><p>The query-side model and the alias must switch <strong>together</strong>. If the alias moves to <code>docs_v2</code> while running replicas still embed queries with the old model (or the reverse during a rolling deploy), search silently returns garbage. Make it expand/contract: ship a release that reads the embedding model name from the collection it is querying (store it in the collection description or properties) and loads the matching model. Then the alias swap alone switches both, and rolling back the alias rolls back both.</p></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Keep the multi-tenant filter (<a href="part-5.html#s29-9">29.9</a>) in the backfill: copy <code>user_id</code> into every new row and include tenant-scoped queries in the verification set. A re-index that drops the tenant field leaks data across users the moment the alias swaps.</p></div>
+
+    <!-- ───────────── 34.12 ───────────── -->
+    <h3 id="s34-12">34.12 Watch it after release</h3>
+    <div class="read">
+      <p>A release is not done when the pods are green. It is done when the numbers look the same as before (or better). Three signals, all keyed by the request id from <a href="part-4.html#s26">26.7</a> and labelled with the release version, model and prompt version so you can compare old against new.</p>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Signal</th><th>What to record</th><th>Why for an agent</th></tr></thead>
+      <tbody>
+        <tr><td>Structured logs</td><td>one JSON line per request and per Claude call: request id, SHA, model, prompt version, tokens, duration, outcome</td><td>reconstruct a single bad conversation</td></tr>
+        <tr><td>Latency metrics</td><td>p50 / p95 total duration, <strong>time to first token</strong>, tool-call durations, Milvus search time</td><td>users feel TTFT, not total time</td></tr>
+        <tr><td>Error metrics</td><td>error rate by type: Anthropic 429 / 529 / 5xx, tool failures, timeouts, client disconnects</td><td>separates "Anthropic is overloaded" from "we broke it"</td></tr>
+        <tr><td>Cost metrics</td><td>input, output, cache-read and cache-write tokens per request; dollars per request; iterations per request</td><td>a runaway loop shows up here first (<a href="part-5.html#s29-11">29.11</a>)</td></tr>
+        <tr><td>Cache hit rate</td><td><code>cache_read_input_tokens</code> ÷ total input tokens</td><td>a prompt change that breaks caching can multiply cost silently</td></tr>
+        <tr><td>Traces</td><td>OpenTelemetry spans: request → retrieval → each Claude call → each tool</td><td>shows which step of a slow turn was slow</td></tr>
+      </tbody></table></div>
+    <div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>record usage per Claude call</span></div>
+<pre><code class="py">t0 = time.perf_counter()
+ttft = None
+async with client.messages.stream(model=model, max_tokens=4096,
+                                  system=SYSTEM_PROMPT, messages=msgs) as stream:
+    async for text in stream.text_stream:
+        if ttft is None:
+            ttft = time.perf_counter() - t0
+        yield text
+    msg = await stream.get_final_message()
+
+u = msg.usage
+log.info("claude_call",
+    request_id=request_id.get(), anthropic_request_id=msg._request_id,
+    model=model, prompt_version=PROMPT_VERSION, release=settings.git_sha,
+    input_tokens=u.input_tokens, output_tokens=u.output_tokens,
+    cache_read=u.cache_read_input_tokens or 0,
+    cache_write=u.cache_creation_input_tokens or 0,
+    ttft_ms=round((ttft or 0) * 1000),
+    duration_ms=round((time.perf_counter() - t0) * 1000))</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>OpenTelemetry auto-instrumentation</span></div>
+<pre><code class="py"># uv add opentelemetry-distro opentelemetry-exporter-otlp \
+#        opentelemetry-instrumentation-fastapi \
+#        opentelemetry-instrumentation-httpx
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+
+FastAPIInstrumentor.instrument_app(app)   # a span per request
+HTTPXClientInstrumentor().instrument()    # a span per outgoing call
+
+# exporter target comes from env, e.g.
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+# OTEL_SERVICE_NAME=agent</code></pre></div>
+    </div>
+    <div class="read">
+      <p><strong>Alerts worth having</strong> from day one: error rate above a threshold for 5–10 minutes; p95 time to first token above your target; <strong>spend per hour above about twice the normal baseline</strong> (the cost alarm from <a href="part-5.html#s29-11">29.11</a>); cache hit rate dropping sharply right after a deploy; any single request whose tokens are ten times the median. Pass the git SHA into the container as an env var (<code>GIT_SHA</code>) at deploy time so every log line and metric can be grouped by release.</p>
+    </div>
+    <div class="note tip"><span class="tag">Do this</span><p>Watch the first hour after every release with the dashboard split by version. Most regressions in agent services are not crashes; they are a slower first token, a lower cache hit rate, or more loop iterations per answer, and those only show up as a difference between versions.</p></div>
+
+    <!-- ───────────── 34.13 ───────────── -->
+    <h3 id="s34-13">34.13 Release checklist</h3>
+    <div class="tbl"><table><thead><tr><th>Area</th><th>Check</th><th>Section</th></tr></thead>
+      <tbody>
+        <tr><td>Image</td><td>Multi-stage build, <code>uv sync --frozen --no-dev</code>, deps layer before code, same Python in both stages, non-root user</td><td><a href="#s34-2">34.2</a></td></tr>
+        <tr><td>Image</td><td><code>.dockerignore</code> excludes <code>.venv</code>, <code>.env</code>, <code>.git</code>, tests; model weights baked in or on a warm volume</td><td><a href="#s34-2">34.2</a></td></tr>
+        <tr><td>Process</td><td>Exec-form <code>CMD</code>; uvicorn started from <code>.venv</code>, not <code>uv run</code>; one process per container on orchestrators</td><td><a href="#s34-4">34.4</a></td></tr>
+        <tr><td>Config</td><td>Secrets from the platform's secret store as env vars; no <code>.env</code> in the image; <code>SecretStr</code>; startup fails on missing keys</td><td><a href="#s34-3">34.3</a></td></tr>
+        <tr><td>Proxy</td><td><code>--proxy-headers</code> with <code>--forwarded-allow-ips</code> set to the balancer range; keep-alive longer than the balancer's idle timeout</td><td><a href="#s34-4">34.4</a></td></tr>
+        <tr><td>Streaming</td><td>Buffering off on every hop; read and request timeouts above the longest stream; 15 s heartbeats; tested through the real proxy</td><td><a href="#s34-5">34.5</a></td></tr>
+        <tr><td>Shutdown</td><td>preStop sleep; <code>--timeout-graceful-shutdown</code> and stream cap fit inside the grace period; lifespan closes clients</td><td><a href="#s34-6">34.6</a></td></tr>
+        <tr><td>Probes</td><td>Trivial liveness; readiness for this replica only; startup probe covers model load; no Claude calls in probes</td><td><a href="#s34-7">34.7</a></td></tr>
+        <tr><td>Pipeline</td><td><code>uv lock --check</code>, lint, types, tests, pip-audit, secret scan; one image per SHA, promoted unchanged</td><td><a href="#s34-8">34.8</a></td></tr>
+        <tr><td>Rollout</td><td>Canary or rolling with written rollback triggers; previous image kept; changes expand/contract compatible</td><td><a href="#s34-9">34.9</a></td></tr>
+        <tr><td>Behaviour</td><td>Model id pinned; prompts in git with a version in logs; eval gate on score and cost; canary flag for model/prompt changes</td><td><a href="#s34-10">34.10</a></td></tr>
+        <tr><td>Vector store</td><td>New embedding model = new collection + backfill + verify + alias swap; query model tied to the collection</td><td><a href="#s34-11">34.11</a></td></tr>
+        <tr><td>Observability</td><td>JSON logs with request id and SHA; TTFT, error-by-type, tokens, cost, cache hit rate; traces; cost alert</td><td><a href="#s34-12">34.12</a></td></tr>
+      </tbody></table></div>
+
+    <div class="keys">
+      <div class="key"><b>Build once, promote the SHA</b>One image from <code>uv.lock</code> per commit; staging, canary, production and rollback all use it unchanged.</div>
+      <div class="key"><b>Replicas, not workers</b>One uvicorn process per container, scaled by count; the platform restarts and balances.</div>
+      <div class="key"><b>Streams need the whole path</b>No buffering, timeouts above the longest stream, heartbeats, and a drain on shutdown.</div>
+      <div class="key"><b>Liveness restarts, readiness reroutes</b>Keep liveness trivial, never call Claude in a probe, cover model load with a startup probe.</div>
+      <div class="key"><b>Prompts and models are releases</b>Pin, version in git, gate on evals and cost, roll out behind a canary.</div>
+      <div class="key"><b>Re-embed beside, swap an alias</b>A new embedding model means a new collection; the alias swap is the release and the rollback.</div>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next part">
+    <a class="prev" href="part-8.html"><small>← Part 8</small>Reference</a>
+    <a class="next" href="index.html"><small>Map →</small>All parts</a>
+  </nav>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

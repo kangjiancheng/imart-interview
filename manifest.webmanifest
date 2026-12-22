@@ -1,11 +1,11 @@
 {
- "name": "AI Agent 面试题库",
- "short_name": "面试题库",
+ "name": "iMart Library · 面试与技术知识库",
+ "short_name": "iMart Library",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#F8F8FB",
- "theme_color": "#F8F8FB",
+ "background_color": "#f4f6f9",
+ "theme_color": "#ffffff",
  "icons": [
   {
    "src": "icon-192.png",

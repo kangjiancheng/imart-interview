@@ -1,0 +1,906 @@
+[
+ {
+  "kind": "mismatch",
+  "line": 1136,
+  "chap": "Part 3 — Reading data: `SELECT`",
+  "h3": "Sorting: `ORDER BY`",
+  "code": "SELECT session_id, seq, role FROM messages\nORDER BY session_id ASC, seq DESC;",
+  "expected_head": [
+   "session_id",
+   "seq",
+   "role"
+  ],
+  "got_head": [
+   "session_id",
+   "seq",
+   "role"
+  ],
+  "expected": [
+   [
+    "1",
+    "4",
+    "assistant"
+   ],
+   [
+    "1",
+    "3",
+    "user"
+   ],
+   [
+    "1",
+    "2",
+    "assistant"
+   ],
+   [
+    "1",
+    "1",
+    "user"
+   ],
+   [
+    "2",
+    "2",
+    "assistant"
+   ],
+   [
+    "2",
+    "1",
+    "user"
+   ]
+  ],
+  "got": [
+   [
+    "1",
+    "4",
+    "assistant"
+   ],
+   [
+    "1",
+    "3",
+    "user"
+   ],
+   [
+    "1",
+    "2",
+    "assistant"
+   ],
+   [
+    "1",
+    "1",
+    "user"
+   ],
+   [
+    "2",
+    "2",
+    "assistant"
+   ],
+   [
+    "2",
+    "1",
+    "user"
+   ],
+   [
+    "3",
+    "5",
+    "assistant"
+   ],
+   [
+    "3",
+    "4",
+    "assistant"
+   ],
+   [
+    "3",
+    "3",
+    "user"
+   ],
+   [
+    "3",
+    "2",
+    "assistant"
+   ],
+   [
+    "3",
+    "1",
+    "user"
+   ]
+  ],
+  "rows": [
+   6,
+   11
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "mismatch",
+  "line": 1277,
+  "chap": "Part 4 — Creating tables: types and constraints",
+  "h3": "Data types and why they matter",
+  "code": "SELECT 0.1::real + 0.2::real AS float_result,\n       0.1::numeric + 0.2::numeric AS numeric_result;",
+  "expected_head": [
+   "float_result",
+   "numeric_result"
+  ],
+  "got_head": [
+   "float_result",
+   "numeric_result"
+  ],
+  "expected": [
+   [
+    "0.30000001192092896",
+    "0.3"
+   ]
+  ],
+  "got": [
+   [
+    "0.3",
+    "0.3"
+   ]
+  ],
+  "rows": [
+   1,
+   1
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "mismatch",
+  "line": 2251,
+  "chap": "Part 9 — `NULL`",
+  "h3": "Why comparisons with `NULL` behave strangely",
+  "code": "SELECT\n  NULL = NULL     AS eq,\n  NULL <> 'x'     AS neq,\n  5 + NULL        AS math,\n  'abc' || NULL   AS concat;",
+  "expected_head": [
+   "eq",
+   "neq",
+   "math",
+   "concat"
+  ],
+  "got_head": [
+   "eq",
+   "neq",
+   "math",
+   "concat"
+  ],
+  "expected": [],
+  "got": [
+   [
+    null,
+    null,
+    null,
+    null
+   ]
+  ],
+  "rows": [
+   0,
+   1
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "mismatch",
+  "line": 2342,
+  "chap": "Part 9 — `NULL`",
+  "h3": "`NULL` from empty aggregates",
+  "code": "SELECT sum(input_tokens) AS total FROM messages WHERE session_id = 4;",
+  "expected_head": [
+   "total"
+  ],
+  "got_head": [
+   "total"
+  ],
+  "expected": [],
+  "got": [
+   [
+    null
+   ]
+  ],
+  "rows": [
+   0,
+   1
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "mismatch",
+  "line": 2939,
+  "chap": "Part 13 — Window functions",
+  "h3": "Ranking",
+  "code": "SELECT\n  id, session_id, seq, output_tokens,\n  row_number() OVER (PARTITION BY session_id ORDER BY seq) AS turn_position,\n  rank()       OVER (ORDER BY output_tokens DESC)          AS size_rank,\n  dense_rank() OVER (ORDER BY output_tokens DESC)          AS size_dense\nFROM messages\nORDER BY session_id, seq;",
+  "expected_head": [
+   "id",
+   "session_id",
+   "seq",
+   "output_tokens",
+   "turn_position",
+   "size_rank",
+   "size_dense"
+  ],
+  "got_head": [
+   "id",
+   "session_id",
+   "seq",
+   "output_tokens",
+   "turn_position",
+   "size_rank",
+   "size_dense"
+  ],
+  "expected": [
+   [
+    "1",
+    "1",
+    "1",
+    "0",
+    "1",
+    "6",
+    "5"
+   ],
+   [
+    "2",
+    "1",
+    "2",
+    "287",
+    "2",
+    "3",
+    "3"
+   ],
+   [
+    "3",
+    "1",
+    "3",
+    "0",
+    "3",
+    "6",
+    "5"
+   ],
+   [
+    "4",
+    "1",
+    "4",
+    "421",
+    "4",
+    "1",
+    "1"
+   ],
+   [
+    "5",
+    "2",
+    "1",
+    "0",
+    "1",
+    "6",
+    "5"
+   ],
+   [
+    "6",
+    "2",
+    "2",
+    "380",
+    "2",
+    "2",
+    "2"
+   ],
+   [
+    "7",
+    "3",
+    "1",
+    "0",
+    "1",
+    "6",
+    "5"
+   ],
+   [
+    "8",
+    "3",
+    "2",
+    "240",
+    "2",
+    "4",
+    "4"
+   ],
+   [
+    "9",
+    "3",
+    "3",
+    "0",
+    "3",
+    "6",
+    "5"
+   ],
+   [
+    "10",
+    "3",
+    "4",
+    "190",
+    "4",
+    "5",
+    "5"
+   ],
+   [
+    "11",
+    "3",
+    "5",
+    "0",
+    "5",
+    "6",
+    "5"
+   ]
+  ],
+  "got": [
+   [
+    "1",
+    "1",
+    "1",
+    "0",
+    "1",
+    "6",
+    "6"
+   ],
+   [
+    "2",
+    "1",
+    "2",
+    "287",
+    "2",
+    "3",
+    "3"
+   ],
+   [
+    "3",
+    "1",
+    "3",
+    "0",
+    "3",
+    "6",
+    "6"
+   ],
+   [
+    "4",
+    "1",
+    "4",
+    "421",
+    "4",
+    "1",
+    "1"
+   ],
+   [
+    "5",
+    "2",
+    "1",
+    "0",
+    "1",
+    "6",
+    "6"
+   ],
+   [
+    "6",
+    "2",
+    "2",
+    "380",
+    "2",
+    "2",
+    "2"
+   ],
+   [
+    "7",
+    "3",
+    "1",
+    "0",
+    "1",
+    "6",
+    "6"
+   ],
+   [
+    "8",
+    "3",
+    "2",
+    "240",
+    "2",
+    "4",
+    "4"
+   ],
+   [
+    "9",
+    "3",
+    "3",
+    "0",
+    "3",
+    "6",
+    "6"
+   ],
+   [
+    "10",
+    "3",
+    "4",
+    "190",
+    "4",
+    "5",
+    "5"
+   ],
+   [
+    "11",
+    "3",
+    "5",
+    "0",
+    "5",
+    "6",
+    "6"
+   ]
+  ],
+  "rows": [
+   11,
+   11
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "error",
+  "line": 3191,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "`jsonb` — flexible data inside a rigid table",
+  "msg": "ERROR:  column \"input\" does not exist",
+  "code": "SELECT\n  id,\n  tool_name,\n  input -> 'path'                AS path_json,\n  input ->> 'path'               AS path_text,\n  (input ->> 'timeout_ms')::int  AS timeout_ms\nFROM tool_calls\nORDER BY id;"
+ },
+ {
+  "kind": "error",
+  "line": 3216,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "`jsonb` — flexible data inside a rigid table",
+  "msg": "ERROR:  column \"input\" does not exist",
+  "code": "SELECT id, tool_name, input\nFROM tool_calls\nWHERE input @> '{\"path\": \"src/auth/token.test.ts\"}';"
+ },
+ {
+  "kind": "error",
+  "line": 3233,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "`jsonb` — flexible data inside a rigid table",
+  "msg": "ERROR:  column \"input\" does not exist",
+  "code": "SELECT id, tool_name FROM tool_calls WHERE input ? 'timeout_ms';"
+ },
+ {
+  "kind": "error",
+  "line": 3251,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "`jsonb` — flexible data inside a rigid table",
+  "msg": "ERROR:  column m.content does not exist",
+  "code": "SELECT\n  m.id AS message_id,\n  block ->> 'type' AS block_type,\n  block ->> 'name' AS tool_name,\n  block ->  'input' AS tool_input\nFROM messages m,\n     jsonb_array_elements(m.content) AS block\nWHERE m.id = 2;"
+ },
+ {
+  "kind": "error",
+  "line": 3275,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "`jsonb` — flexible data inside a rigid table",
+  "msg": "ERROR:  column \"content\" does not exist",
+  "code": "SELECT block ->> 'type' AS block_type, count(*)\nFROM messages, jsonb_array_elements(content) AS block\nGROUP BY 1 ORDER BY 2 DESC;"
+ },
+ {
+  "kind": "error",
+  "line": 3340,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "Full-text search",
+  "msg": "ERROR:  column \"text_tsv\" does not exist",
+  "code": "SELECT id, session_id, text_content,\n       ts_rank(text_tsv, q) AS rank\nFROM messages, websearch_to_tsquery('english', 'failing tests') AS q\nWHERE text_tsv @@ q\nORDER BY rank DESC;"
+ },
+ {
+  "kind": "error",
+  "line": 3423,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "Arrays",
+  "msg": "ERROR:  column \"allowed_tools\" does not exist",
+  "code": "SELECT id, name FROM roles WHERE 'bash' = ANY(allowed_tools);"
+ },
+ {
+  "kind": "error",
+  "line": 3432,
+  "chap": "Part 15 — PostgreSQL specifics",
+  "h3": "Arrays",
+  "msg": "ERROR:  column r.allowed_tools does not exist",
+  "code": "-- expand array into rows\nSELECT r.name, tool FROM roles r, unnest(r.allowed_tools) AS tool WHERE r.id = 2;"
+ },
+ {
+  "kind": "error",
+  "line": 3522,
+  "chap": "Part 16 — pgvector",
+  "h3": "Searching",
+  "msg": "ERROR:  column \"embedding\" does not exist",
+  "code": "SELECT\n  id,\n  kind,\n  content,\n  round((embedding <=> $1)::numeric, 4)       AS distance,\n  round((1 - (embedding <=> $1))::numeric, 4) AS similarity\nFROM memories\nORDER BY embedding <=> $1\nLIMIT 4;"
+ },
+ {
+  "kind": "error",
+  "line": 3595,
+  "chap": "Part 16 — pgvector",
+  "h3": "Filtering — what a standalone vector database makes hard",
+  "msg": "ERROR:  column m.embedding does not exist",
+  "code": "SELECT m.id, m.content, s.title AS session_title,\n       round((1 - (m.embedding <=> $1))::numeric, 4) AS similarity\nFROM memories m\nJOIN sessions s ON s.id = m.session_id\nWHERE s.status <> 'archived'\n  AND m.kind = 'message_chunk'\n  AND m.created_at > now() - interval '90 days'\n  AND m.embedding_mo"
+ },
+ {
+  "kind": "error",
+  "line": 3670,
+  "chap": "Part 16 — pgvector",
+  "h3": "Hybrid search — where real quality comes from",
+  "msg": "ERROR:  column \"embedding\" does not exist",
+  "code": "WITH semantic AS (\n  SELECT id, row_number() OVER (ORDER BY embedding <=> $1) AS rank\n  FROM memories\n  ORDER BY embedding <=> $1\n  LIMIT 20\n),\nkeyword AS (\n  SELECT m.id, row_number() OVER (ORDER BY ts_rank_cd(m.content_tsv, q) DESC) AS rank\n  FROM memories m, websearch_to_tsquery('english', $2) AS"
+ },
+ {
+  "kind": "mismatch",
+  "line": 3969,
+  "chap": "Part 18 — Why the agent tables look like this",
+  "h3": "Field 1 — `role` and `source`: why a tool result has `role = 'user'`",
+  "code": "SELECT id, role, source, text_content FROM messages WHERE session_id = 1 ORDER BY seq;",
+  "expected_head": [
+   "id",
+   "role",
+   "source",
+   "text_content"
+  ],
+  "got_head": [
+   "id",
+   "role",
+   "source",
+   "text_content"
+  ],
+  "expected": [
+   [
+    "1",
+    "user",
+    "human",
+    "The auth tests are failing in CI. Find the cause and fix it."
+   ],
+   [
+    "2",
+    "assistant",
+    "model",
+    "Let me look at the test file and run the suite."
+   ],
+   [
+    "3",
+    "user",
+    "tool_result",
+    ""
+   ],
+   [
+    "4",
+    "assistant",
+    "model",
+    "Found it. The test signs a token with exp in milliseconds…"
+   ]
+  ],
+  "got": [
+   [
+    "1",
+    "user",
+    "human",
+    "The auth tests are failing in CI. Find the cause and fix it."
+   ],
+   [
+    "2",
+    "assistant",
+    "model",
+    "Let me look at the test file and run the suite."
+   ],
+   [
+    "3",
+    "user",
+    "tool_result",
+    ""
+   ],
+   [
+    "4",
+    "assistant",
+    "model",
+    "Found it. The test signs a token with exp in milliseconds..."
+   ]
+  ],
+  "rows": [
+   4,
+   4
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "error",
+  "line": 4318,
+  "chap": "Part 18 — Why the agent tables look like this",
+  "h3": "Field 8 — soft delete: why `DELETE` is usually the wrong verb",
+  "msg": "ERROR:  column \"deleted_at\" does not exist",
+  "code": "SELECT id, title FROM sessions WHERE deleted_at IS NULL ORDER BY last_activity_at DESC;"
+ },
+ {
+  "kind": "error",
+  "line": 4364,
+  "chap": "Part 18 — Why the agent tables look like this",
+  "h3": "Field 9 — the summary and its watermark",
+  "msg": "ERROR:  column s.last_summarized_message_id does not exist",
+  "code": "-- Rebuild the prompt: summary, then everything after the watermark.\nSELECT m.seq, m.role, m.text_content\nFROM   messages m\nJOIN   sessions s ON s.id = m.session_id\nWHERE  m.session_id = 1\n  AND  m.id > coalesce(s.last_summarized_message_id, 0)\nORDER  BY m.seq;"
+ },
+ {
+  "kind": "mismatch",
+  "line": 4539,
+  "chap": "Part 19 — Agent queries, with their results",
+  "h3": "7. The latest message in each session",
+  "code": "SELECT session_id, seq, role, status, text_content\nFROM (\n  SELECT m.*, row_number() OVER (PARTITION BY session_id ORDER BY seq DESC) AS rn\n  FROM messages m\n) ranked\nWHERE rn = 1\nORDER BY session_id;",
+  "expected_head": [
+   "session_id",
+   "seq",
+   "role",
+   "status",
+   "text_content"
+  ],
+  "got_head": [
+   "session_id",
+   "seq",
+   "role",
+   "status",
+   "text_content"
+  ],
+  "expected": [
+   [
+    "1",
+    "4",
+    "assistant",
+    "complete",
+    "Found it. The test signs a token with exp in milliseconds…"
+   ],
+   [
+    "2",
+    "2",
+    "assistant",
+    "complete",
+    "Here is a README for the auth module…"
+   ],
+   [
+    "3",
+    "5",
+    "assistant",
+    "streaming",
+    ""
+   ]
+  ],
+  "got": [
+   [
+    "1",
+    "4",
+    "assistant",
+    "complete",
+    "Found it. The test signs a token with exp in milliseconds..."
+   ],
+   [
+    "2",
+    "2",
+    "assistant",
+    "complete",
+    "Here is a README for the auth module..."
+   ],
+   [
+    "3",
+    "5",
+    "assistant",
+    "streaming",
+    ""
+   ]
+  ],
+  "rows": [
+   3,
+   3
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "mismatch",
+  "line": 4878,
+  "chap": "Part 21 — Ten mistakes, before and after",
+  "h3": "3. `NOT IN` with a `NULL` in the subquery",
+  "code": "SELECT id, name FROM roles\nWHERE id NOT IN (SELECT role_id FROM sessions);    -- ✗",
+  "expected_head": [
+   "id",
+   "name"
+  ],
+  "got_head": [
+   "id",
+   "name"
+  ],
+  "expected": [
+   [
+    "*(no rows)*",
+    ""
+   ]
+  ],
+  "got": [],
+  "rows": [
+   1,
+   0
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "error",
+  "line": 4919,
+  "chap": "Part 21 — Ten mistakes, before and after",
+  "h3": "4. `count(*)` where you meant `count(column)`",
+  "msg": "ERROR:  missing FROM-clause entry for table \"s\"",
+  "code": "SELECT s.id, count(m.id) AS messages        -- ✓"
+ },
+ {
+  "kind": "mismatch",
+  "line": 5551,
+  "chap": "Part 24 — Scale: what breaks between 1,000 rows and 100,000,000",
+  "h3": "1. Pagination: `OFFSET` is a trap with a countdown",
+  "code": "-- page 1: no cursor yet\nSELECT id, seq, text_content FROM messages\nWHERE session_id = 3\nORDER BY seq DESC\nLIMIT 2;",
+  "expected_head": [
+   "id",
+   "seq",
+   "text_content"
+  ],
+  "got_head": [
+   "id",
+   "seq",
+   "text_content"
+  ],
+  "expected": [
+   [
+    "11",
+    "5",
+    "*(empty — still streaming)*"
+   ],
+   [
+    "10",
+    "4",
+    "The diff adds an unsanitized query. Let me check the caller."
+   ]
+  ],
+  "got": [
+   [
+    "11",
+    "5",
+    ""
+   ],
+   [
+    "10",
+    "4",
+    "The diff adds an unsanitized query. Let me check the caller."
+   ]
+  ],
+  "rows": [
+   2,
+   2
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "error",
+  "line": 5586,
+  "chap": "Part 24 — Scale: what breaks between 1,000 rows and 100,000,000",
+  "h3": "1. Pagination: `OFFSET` is a trap with a countdown",
+  "msg": "ERROR:  column \"user_id\" does not exist",
+  "code": "-- sorting sessions by activity: last_activity_at can tie, id cannot\nSELECT id, title, last_activity_at FROM sessions\nWHERE user_id = $1\n  AND (last_activity_at, id) < ($2, $3)     -- row comparison: the whole tuple, in order\nORDER BY last_activity_at DESC, id DESC\nLIMIT 30;"
+ },
+ {
+  "kind": "mismatch",
+  "line": 5627,
+  "chap": "Part 24 — Scale: what breaks between 1,000 rows and 100,000,000",
+  "h3": "2. N+1: the app is slow and every query is fast",
+  "code": "SELECT s.id, s.title, m.seq, m.text_content\nFROM   sessions s\nLEFT JOIN LATERAL (\n  SELECT seq, text_content\n  FROM   messages\n  WHERE  session_id = s.id\n  ORDER  BY seq DESC\n  LIMIT  1                    -- ← the per-session limit an ordinary JOIN cannot express\n) m ON true\nORDER BY s.last_activity_at DESC;",
+  "expected_head": [
+   "id",
+   "title",
+   "seq",
+   "text_content"
+  ],
+  "got_head": [
+   "id",
+   "title",
+   "seq",
+   "text_content"
+  ],
+  "expected": [
+   [
+    "3",
+    "Review PR #482",
+    "5",
+    "*(empty — still streaming)*"
+   ],
+   [
+    "4",
+    "Scratch notes",
+    null,
+    null
+   ],
+   [
+    "2",
+    "Write README for API",
+    "2",
+    "Here is a README for the auth module..."
+   ],
+   [
+    "1",
+    "Fix failing auth tests",
+    "4",
+    "Found it. The test signs a token with exp in milliseconds..."
+   ]
+  ],
+  "got": [
+   [
+    "3",
+    "Review PR #482",
+    "5",
+    ""
+   ],
+   [
+    "4",
+    "Scratch notes",
+    null,
+    null
+   ],
+   [
+    "2",
+    "Write README for API",
+    "2",
+    "Here is a README for the auth module..."
+   ],
+   [
+    "1",
+    "Fix failing auth tests",
+    "4",
+    "Found it. The test signs a token with exp in milliseconds..."
+   ]
+  ],
+  "rows": [
+   4,
+   4
+  ],
+  "headers_same": true,
+  "rows_same": false
+ },
+ {
+  "kind": "mismatch",
+  "line": 6136,
+  "chap": "Part 25 — Operations: changing it, watching it, restoring it",
+  "h3": "4. `now()` is frozen — and it silently zeroes your metrics",
+  "code": "-- what the clock actually does inside one transaction\nSELECT now() AS transaction_start, clock_timestamp() AS wall_clock;",
+  "expected_head": [
+   "Function",
+   "Returns",
+   "Use for"
+  ],
+  "got_head": [
+   "transaction_start",
+   "wall_clock"
+  ],
+  "expected": [
+   [
+    "now()` / `CURRENT_TIMESTAMP",
+    "transaction start; frozen",
+    "`created_at`, `updated_at`, anything that should agree across a transaction"
+   ],
+   [
+    "statement_timestamp()",
+    "start of the current statement",
+    "long multi-statement transactions"
+   ],
+   [
+    "clock_timestamp()",
+    "actual wall clock, moves",
+    "measuring elapsed time"
+   ]
+  ],
+  "got": [
+   [
+    "2026-12-21 05:25:11.937009+00",
+    "2026-12-21 05:25:11.93716+00"
+   ]
+  ],
+  "rows": [
+   3,
+   1
+  ],
+  "headers_same": false,
+  "rows_same": false
+ }
+]

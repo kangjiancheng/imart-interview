@@ -1,0 +1,188 @@
+<title>Python for Agent Developers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.hero { padding-block: 18px 6px; }
+.hero h1 { font-size: clamp(2.3rem, 6vw, 3.8rem); max-width: 16ch; }
+.hero .zh { font: 500 1rem var(--f-body); color: var(--muted); margin: 0 0 6px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 18px 0; }
+.card { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--ink); min-width: 0; align-content: start; }
+.card:hover { border-color: var(--accent); }
+.card .pn { grid-row: span 3; font: 600 2rem/1 var(--f-display); color: var(--accent); }
+.card .pt { font-weight: 700; }
+.card .ps { font: 500 0.78rem var(--f-mono); color: var(--muted); }
+.card .pd { font-size: 0.92rem; color: var(--ink-2); }
+.card.star .pt::after { content: "★ key part"; font: 600 0.68rem var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--warn); background: var(--warn-bg); padding: 2px 7px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; white-space: nowrap; display: inline-block; }
+svg a text { text-decoration: none; }
+svg a:hover rect { stroke-width: 2.2; }
+</style>
+
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html" aria-current="page">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html">3 Async</a><a href="part-4.html">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html">6 Performance</a><a href="part-7.html">7 Agents</a><a href="part-8.html">8 Reference</a><a href="part-9.html">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read hero">
+    <div class="eyebrow">Visual edition · Python 3.13/3.14 · uv · Pydantic v2 · MCP</div>
+    <h1>Python for Agent Developers</h1>
+    <p class="zh">前端 → Agent 后端 · 每个概念讲两遍:一遍 Python,一遍你已经会的 JS/TS</p>
+    <p class="lede">Everything a JS/TS developer needs to build a Python agent backend: the language, typing, async, errors, security, performance, and the 2026 agent patterns. Each idea is shown in Python next to its JS equivalent, with a diagram wherever the mechanism is easier to see than to read.</p>
+  </div>
+
+  <h2 style="margin-top:36px"><span class="num">MAP</span>Ten parts, one path</h2>
+  <div class="read"><p>Parts 0–2 give you the language. Part 3 is the biggest mental shift for a front-end developer. Parts 4–6 make the service production-safe. Part 7 is where you build agents, and Part 9 ships them. Click any card to open that part.</p></div>
+
+  <figure>
+    <div class="fig">
+      <svg class="v2" viewBox="0 0 1000 400" style="min-width:880px" role="img"
+        aria-label="Reading path through ten parts. Row one: Part 0 setup and toolchain, Part 1 core language, Part 2 typing and data modeling, Part 3 async and concurrency, Part 4 errors, logging and testing. Row two: Part 5 security, Part 6 performance, Part 7 building agents, Part 9 deploy and release, ending at a shipped agent service. Part 8, the reference, sits below the path as something to keep open beside any part. Parts 3, 5, 6 and 7 are marked as key parts.">
+        <defs><marker id="ixa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+        <!-- row 1 -->
+        <a href="part-0.html"><rect x="22" y="18" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="38" y="42" class="q-idx">PART 0</text><text x="38" y="64" class="q-h">Setup</text>
+          <text x="38" y="86" class="q-s">uv replaces pyenv,</text><text x="38" y="103" class="q-s">venv, pip, poetry</text><text x="38" y="120" class="q-s">uvicorn · .env · Docker</text></a>
+        <a href="part-1.html"><rect x="216" y="18" width="170" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <text x="232" y="42" class="q-idx">PART 1</text><text x="232" y="64" class="q-h">Core language</text>
+          <text x="232" y="86" class="q-s">slicing, comprehensions</text><text x="232" y="103" class="q-s">decorators, generators</text><text x="232" y="120" class="q-s">the classic traps</text></a>
+        <a href="part-2.html"><rect x="410" y="18" width="170" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <text x="426" y="42" class="q-idx">PART 2</text><text x="426" y="64" class="q-h">Types &amp; models</text>
+          <text x="426" y="86" class="q-s">type hints, Protocol</text><text x="426" y="103" class="q-s">dataclass vs Pydantic</text><text x="426" y="120" class="q-s">docstrings as schema</text></a>
+        <a href="part-3.html"><rect x="604" y="18" width="170" height="124" rx="12" class="w" stroke-width="2.2"/>
+          <text x="620" y="42" class="q-idx qe-w">PART 3 ★</text><text x="620" y="64" class="q-h">Async</text>
+          <text x="620" y="86" class="q-s">event loop, gather</text><text x="620" y="103" class="q-s">never block the loop</text><text x="620" y="120" class="q-s">SSE streaming</text></a>
+        <a href="part-4.html"><rect x="808" y="18" width="170" height="124" rx="12" class="g" stroke-width="1.3"/>
+          <text x="824" y="42" class="q-idx">PART 4</text><text x="824" y="64" class="q-h">Errors &amp; tests</text>
+          <text x="824" y="86" class="q-s">exceptions, chaining</text><text x="824" y="103" class="q-s">logging, pytest</text><text x="824" y="120" class="q-s">ruff · ty · pre-commit</text></a>
+        <path d="M192 80 H 212" class="q-ar" marker-end="url(#ixa)"/><path d="M386 80 H 406" class="q-ar" marker-end="url(#ixa)"/>
+        <path d="M580 80 H 600" class="q-ar" marker-end="url(#ixa)"/><path d="M774 80 H 804" class="q-ar" marker-end="url(#ixa)"/>
+        <!-- wrap to row 2 -->
+        <path d="M893 142 V 160 Q 893 168 885 168 H 115 Q 107 168 107 176 V 184" class="q-ar" marker-end="url(#ixa)"/>
+        <text x="500" y="162" class="q-s q-halo" text-anchor="middle">the language is done: now make it production-safe, fast, and agentic</text>
+        <!-- row 2 -->
+        <a href="part-5.html"><rect x="22" y="188" width="170" height="124" rx="12" class="w" stroke-width="2.2"/>
+          <text x="38" y="212" class="q-idx qe-w">PART 5 ★</text><text x="38" y="234" class="q-h">Security</text>
+          <text x="38" y="256" class="q-s">prompt injection</text><text x="38" y="273" class="q-s">tool permissions</text><text x="38" y="290" class="q-s">no eval, no shell=True</text></a>
+        <a href="part-6.html"><rect x="216" y="188" width="170" height="124" rx="12" class="w" stroke-width="2.2"/>
+          <text x="232" y="212" class="q-idx qe-w">PART 6 ★</text><text x="232" y="234" class="q-h">Performance</text>
+          <text x="232" y="256" class="q-s">overlap the I/O</text><text x="232" y="273" class="q-s">reuse clients, batch</text><text x="232" y="290" class="q-s">prompt caching</text></a>
+        <a href="part-7.html"><rect x="410" y="188" width="170" height="124" rx="12" class="m" stroke-width="2.2"/>
+          <text x="426" y="212" class="q-idx qe-m">PART 7 ★</text><text x="426" y="234" class="q-h">Building agents</text>
+          <text x="426" y="256" class="q-s">tool runner, MCP</text><text x="426" y="273" class="q-s">structured output</text><text x="426" y="290" class="q-s">Pydantic AI, LangGraph</text></a>
+        <a href="part-9.html"><rect x="604" y="188" width="170" height="124" rx="12" class="x" stroke-width="1.3"/>
+          <text x="620" y="212" class="q-idx qe-x">PART 9</text><text x="620" y="234" class="q-h">Deploy &amp; release</text>
+          <text x="620" y="256" class="q-s">uv Docker image, probes</text><text x="620" y="273" class="q-s">CI/CD, canary, rollback</text><text x="620" y="290" class="q-s">prompt + model releases</text></a>
+        <rect x="808" y="188" width="170" height="124" rx="12" class="q-okb" stroke-width="1.3"/>
+        <text x="824" y="212" class="q-idx qe-ok">RESULT</text><text x="824" y="234" class="q-h qe-ok">A shipped agent</text>
+        <text x="824" y="256" class="q-s">typed, async FastAPI</text><text x="824" y="273" class="q-s">service that calls</text><text x="824" y="290" class="q-s">Claude and its tools</text>
+        <path d="M192 250 H 212" class="q-ar" marker-end="url(#ixa)"/><path d="M386 250 H 406" class="q-ar" marker-end="url(#ixa)"/>
+        <path d="M580 250 H 600" class="q-ar" marker-end="url(#ixa)"/><path d="M774 250 H 804" class="q-ar qs-ok" marker-end="url(#ixa)"/>
+        <!-- reference band, off the path -->
+        <a href="part-8.html"><rect x="22" y="334" width="956" height="52" rx="12" class="q-card"/>
+          <text x="38" y="356" class="q-idx">PART 8 · REFERENCE</text>
+          <text x="38" y="375" class="q-s">Not a step: the Python ↔ JS/TS comparison table and where to go next. Keep it open beside any part.</text></a>
+      </svg>
+    </div>
+    <figcaption><b>Read in order the first time, then jump.</b> The red-outlined parts are where a front-end developer's instincts are most likely to be wrong; the rose card is the payoff.</figcaption>
+  </figure>
+
+  <h2><span class="num">WHERE</span>Which part covers which piece of the service</h2>
+  <div class="read"><p>The examples throughout come from one representative service: a FastAPI app that calls Claude, runs tools, and retrieves from a vector store. This is that service, labelled with the part that teaches each piece.</p></div>
+
+  <figure>
+    <div class="fig">
+      <svg class="v2" viewBox="0 0 1000 452" style="min-width:880px" role="img"
+        aria-label="Architecture of the example agent service in three columns. On the left, the browser sends POST /chat to the Python service and receives an SSE stream back. In the middle, uvicorn and FastAPI (Part 0) hand the request to an async handler (Part 3) that validates data with Pydantic models (Part 2) and drives the tool runner (Part 7). Errors, logging and tests (Part 4) span the whole service. On the right, the tool runner calls the Claude API, runs tools and MCP servers, and retrieves from a vector database. Security (Part 5) and performance (Part 6) apply to every outbound call.">
+        <defs><marker id="ixb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+        <!-- columns -->
+        <rect x="22" y="18" width="190" height="414" rx="14" class="band"/>
+        <text x="38" y="44" class="q-t">Client</text><text x="38" y="62" class="q-s">the side you know</text>
+        <rect x="262" y="18" width="390" height="414" rx="14" class="band"/>
+        <text x="278" y="44" class="q-t">Your Python service</text><text x="278" y="62" class="q-s">what this tutorial teaches</text>
+        <rect x="742" y="18" width="236" height="414" rx="14" class="band"/>
+        <text x="758" y="44" class="q-t">Outside the process</text><text x="758" y="62" class="q-s">every call is network I/O</text>
+        <!-- client -->
+        <rect x="38" y="86" width="158" height="84" rx="12" class="u" stroke-width="1.3"/>
+        <text x="52" y="112" class="q-t">Browser / UI</text><text x="52" y="134" class="q-c">fetch()</text><text x="52" y="154" class="q-c">EventSource</text>
+        <!-- service -->
+        <rect x="278" y="86" width="358" height="64" rx="12" class="k" stroke-width="1.3"/>
+        <text x="294" y="112" class="q-t">uvicorn → FastAPI app</text><text x="294" y="134" class="q-s">ASGI server, routes, lifespan · <tspan class="qe-k">Part 0</tspan></text>
+        <rect x="278" y="174" width="171" height="84" rx="12" class="c" stroke-width="1.3"/>
+        <text x="294" y="200" class="q-t">async handler</text><text x="294" y="220" class="q-s">await, gather, SSE</text><text x="294" y="240" class="q-s qe-c">Part 3</text>
+        <rect x="465" y="174" width="171" height="84" rx="12" class="c" stroke-width="1.3"/>
+        <text x="481" y="200" class="q-t">Pydantic models</text><text x="481" y="220" class="q-s">validate in and out</text><text x="481" y="240" class="q-s qe-c">Part 2</text>
+        <rect x="278" y="282" width="358" height="64" rx="12" class="k" stroke-width="1.3"/>
+        <text x="294" y="308" class="q-t">Tool runner (the agent loop)</text><text x="294" y="330" class="q-s">tools are typed functions with docstrings · <tspan class="qe-k">Part 7</tspan></text>
+        <rect x="278" y="364" width="358" height="52" rx="12" class="g" stroke-width="1.3"/>
+        <text x="294" y="387" class="q-t">Errors · logging · tests</text><text x="294" y="405" class="q-s">around everything above · Part 4</text>
+        <path d="M363 150 V 170" class="q-ar" marker-end="url(#ixb)"/>
+        <path d="M449 216 H 461" class="q-ar"/>
+        <path d="M363 258 V 278" class="q-ar" marker-end="url(#ixb)"/>
+        <text x="372" y="166" class="q-cs">calls</text><text x="372" y="274" class="q-cs">runs</text>
+        <!-- client <-> service -->
+        <path d="M196 108 H 274" class="q-ar" marker-end="url(#ixb)"/>
+        <text x="235" y="100" class="q-cs" text-anchor="middle">POST /chat</text>
+        <path d="M274 136 H 200" class="q-as" marker-end="url(#ixb)"/>
+        <text x="235" y="156" class="q-cs" text-anchor="middle">SSE stream</text>
+        <!-- outside -->
+        <rect x="758" y="86" width="204" height="76" rx="12" class="m" stroke-width="1.3"/>
+        <text x="774" y="112" class="q-t">Claude API</text><text x="774" y="132" class="q-s">streaming, caching</text><text x="774" y="150" class="q-s qe-m">Parts 6, 7</text>
+        <rect x="758" y="186" width="204" height="76" rx="12" class="x" stroke-width="1.3"/>
+        <text x="774" y="212" class="q-t">Tools &amp; MCP servers</text><text x="774" y="232" class="q-s">side effects live here</text><text x="774" y="250" class="q-s qe-x">Parts 5, 7</text>
+        <rect x="758" y="286" width="204" height="76" rx="12" class="d" stroke-width="1.3"/>
+        <text x="774" y="312" class="q-t">Vector DB (Milvus)</text><text x="774" y="332" class="q-s">retrieval for RAG</text><text x="774" y="350" class="q-s qe-d">Parts 0, 6</text>
+        <!-- runner -> outside -->
+        <path d="M636 294 C 700 294 700 124 754 124" class="q-ar qs-m" marker-end="url(#ixb)"/>
+        <path d="M636 314 C 700 314 700 224 754 224" class="q-ar qs-x" marker-end="url(#ixb)"/>
+        <path d="M636 334 C 700 334 700 324 754 324" class="q-ar qs-d" marker-end="url(#ixb)"/>
+        <text x="704" y="176" class="q-cs q-halo" text-anchor="middle">messages</text>
+        <text x="708" y="262" class="q-cs q-halo" text-anchor="middle">tool calls</text>
+        <text x="708" y="346" class="q-cs q-halo" text-anchor="middle">search</text>
+        <!-- security band -->
+        <rect x="742" y="378" width="236" height="44" rx="10" class="w" stroke-width="1.2"/>
+        <text x="758" y="397" class="q-t qe-w">Guard every outbound call</text><text x="758" y="413" class="q-s">security Part 5 · speed Part 6</text>
+      </svg>
+    </div>
+    <figcaption><b>Your service is mostly waiting on the right-hand column.</b> That is why async (Part 3) and overlapping I/O (Part 6) matter more in an agent backend than raw Python speed.</figcaption>
+  </figure>
+  <div class="legend">
+    <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+    <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+    <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+    <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+  </div>
+  <div class="read"><p style="font-size:.92rem;color:var(--muted)">These colours mean the same thing in every diagram on every page.</p></div>
+
+  <h2><span class="num">PARTS</span>Open a part</h2>
+  <div class="cards">
+    <a class="card" href="part-0.html"><span class="pn">0</span><span class="pt">Setup and toolchain</span><span class="ps">Section 0</span><span class="pd">uv as the whole toolchain, pyproject.toml, .venv, .env, uvicorn, Docker for the vector DB.</span></a>
+    <a class="card" href="part-1.html"><span class="pn">1</span><span class="pt">Core language</span><span class="ps">Sections 1–14</span><span class="pd">Packages, f-strings, functions, slicing, collections, comprehensions, classes, decorators, context managers, generators, and the classic traps.</span></a>
+    <a class="card" href="part-2.html"><span class="pn">2</span><span class="pt">Typing and data modeling</span><span class="ps">Sections 15–19</span><span class="pd">Type hints, generics, Protocol, dataclass vs Pydantic vs TypedDict, Pydantic v2, docstrings that become tool schemas.</span></a>
+    <a class="card star" href="part-3.html"><span class="pn">3</span><span class="pt">Async and concurrency</span><span class="ps">Sections 20–24</span><span class="pd">The event loop, gather and TaskGroup, timeouts and semaphores, blocking the loop, threads vs processes, SSE streaming.</span></a>
+    <a class="card" href="part-4.html"><span class="pn">4</span><span class="pt">Errors, logging, testing</span><span class="ps">Sections 25–28</span><span class="pd">Exception hierarchy and chaining, logging instead of print, pytest and fixtures, ruff, ty and pre-commit.</span></a>
+    <a class="card star" href="part-5.html"><span class="pn">5</span><span class="pt">Security</span><span class="ps">Section 29</span><span class="pd">The attack surface unique to agents: prompt injection, tool permissions, eval, shell injection, leaking errors, cost caps.</span></a>
+    <a class="card star" href="part-6.html"><span class="pn">6</span><span class="pt">Performance</span><span class="ps">Section 30</span><span class="pd">Overlap I/O, reuse clients, batch embeddings, pick the right data structure, prompt caching and token counting.</span></a>
+    <a class="card star" href="part-7.html"><span class="pn">7</span><span class="pt">Building agents</span><span class="ps">Section 31</span><span class="pd">Don't hand-write the loop: tool runner, MCP, structured output, Pydantic AI, LangGraph.</span></a>
+    <a class="card" href="part-8.html"><span class="pn">8</span><span class="pt">Reference</span><span class="ps">Sections 32–33</span><span class="pd">The Python ↔ JS/TS comparison table and where to go next.</span></a>
+    <a class="card" href="part-9.html"><span class="pn">9</span><span class="pt">Deploy and release</span><span class="ps">Section 34</span><span class="pd">A uv Docker image, process model, SSE behind proxies, probes, CI/CD, canary and rollback, releasing prompt and model changes.</span></a>
+  </div>
+
+  <h2><span class="num">START</span>Where to start</h2>
+  <div class="tbl"><table><thead><tr><th>If you are…</th><th>Read</th></tr></thead><tbody>
+    <tr><td>Setting up a machine or a new project</td><td><a href="part-0.html">Part 0</a></td></tr>
+    <tr><td>Learning Python syntax</td><td><a href="part-1.html">Part 1</a>, <a href="part-2.html">Part 2</a></td></tr>
+    <tr><td>Fixing "why is my server slow or frozen"</td><td><a href="part-3.html">Part 3</a>, then <a href="part-6.html">Part 6</a></td></tr>
+    <tr><td>Building an agent or a tool</td><td><a href="part-7.html">Part 7</a>, then <a href="part-2.html">Part 2</a></td></tr>
+    <tr><td>Shipping to production</td><td><a href="part-4.html">Parts 4</a>, <a href="part-5.html">5</a>, <a href="part-6.html">6</a>, then <a href="part-9.html">9</a></td></tr>
+    <tr><td>Looking something up</td><td><a href="part-8.html">Part 8</a></td></tr>
+  </tbody></table></div>
+  <p class="read" style="color:var(--muted);font-size:.9rem">Visual edition of the study note <code>01-ai-agent-fundamental/12-python-for-agent-developers.md</code> (written August 2026). Legacy techniques are marked rather than dropped, because you will still meet them in older repos.</p>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>

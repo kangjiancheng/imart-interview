@@ -1,0 +1,147 @@
+/* chart-kit.css: the chart-style vocabulary. Inline it into the page (scripts/inline_assets.py does it).
+   Every colour is a token. Each hue is a ROLE: decide the mapping once per document and keep it in every figure.
+   Light tokens first, then the same dark set twice: once for the OS setting (unless the page forces light),
+   once for <html data-theme="dark">. */
+:root {
+  --bg: #F8F8FB; --surface: #FFFFFF; --sunk: #F1F0F6;
+  --ink: #1E1C29; --ink-2: #3B3850; --muted: #686580; --line: #E2E0EC;
+  --band-line: transparent;                  /* hairline around .band panels (dark mode only) */
+  /* role hues: stroke / tinted fill */
+  --kernel: #5A4BD1; --kernel-bg: #EEEBFC;   /* k  violet : platform, composition, orchestration */
+  --core:   #2560B8; --core-bg:   #E6EFFB;   /* c  blue   : core logic, the main actor */
+  --model:  #B23A6A; --model-bg:  #FBE9F0;   /* m  rose   : AI or model, prompt, streaming */
+  --exec:   #4E7A1E; --exec-bg:   #ECF4E1;   /* x  olive  : execution, tools, IO, workers, sandbox */
+  --data:   #A15C0F; --data-bg:   #FBF0E0;   /* d  ochre  : storage, logs, persistence */
+  --client: #0C7669; --client-bg: #E2F4F0;   /* u  teal   : UI, browser, the user's side */
+  --cloud:  #5D6470; --cloud-bg:  #EEF0F3;   /* g  gray   : external or neutral, asides */
+  --warn:   #B4452C; --warn-bg:   #FBEAE5;   /* w  brick  : rules, caution, failure */
+  --ok:     #1E7A45; --ok-bg:     #E4F4EA;   /* ok green  : success, end state, the chosen option */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #15141C; --surface: #1D1C27; --sunk: #191822; --ink: #EAE8F3; --ink-2: #C9C6D8; --muted: #9A96AD; --line: #332F40;
+    --band-line: #2C2938;
+    --kernel: #AA9CFF; --kernel-bg: #29244A; --core: #7EB0F5; --core-bg: #1B2B45; --model: #F08DB5; --model-bg: #3D1F2D;
+    --exec: #A5D06E; --exec-bg: #22301A; --data: #E7AE63; --data-bg: #3A2A16; --client: #4FD0BC; --client-bg: #15342F;
+    --cloud: #A6ADBB; --cloud-bg: #2A2D35; --warn: #EE8B72; --warn-bg: #3E241D; --ok: #6FD69A; --ok-bg: #173424;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15141C; --surface: #1D1C27; --sunk: #191822; --ink: #EAE8F3; --ink-2: #C9C6D8; --muted: #9A96AD; --line: #332F40;
+  --band-line: #2C2938;
+  --kernel: #AA9CFF; --kernel-bg: #29244A; --core: #7EB0F5; --core-bg: #1B2B45; --model: #F08DB5; --model-bg: #3D1F2D;
+  --exec: #A5D06E; --exec-bg: #22301A; --data: #E7AE63; --data-bg: #3A2A16; --client: #4FD0BC; --client-bg: #15342F;
+  --cloud: #A6ADBB; --cloud-bg: #2A2D35; --warn: #EE8B72; --warn-bg: #3E241D; --ok: #6FD69A; --ok-bg: #173424;
+}
+
+/* figure frame: <figure id> > <div class="fig"> > <svg class="v2">, then <figcaption> */
+figure { margin: 26px 0 30px; }
+.fig { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.fig svg.v2 { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+figcaption { font-size: 0.86rem; color: var(--muted); margin-top: 10px; max-width: 76ch; }
+figcaption b { color: var(--ink-2); }
+
+/* box fills (tint + role stroke); set stroke-width on the element (1.2–1.4, 1.6 secondary, 2.2 the one subject) */
+.k { fill: var(--kernel-bg); stroke: var(--kernel); }  .c { fill: var(--core-bg);   stroke: var(--core); }
+.m { fill: var(--model-bg);  stroke: var(--model); }   .x { fill: var(--exec-bg);   stroke: var(--exec); }
+.d { fill: var(--data-bg);   stroke: var(--data); }    .u { fill: var(--client-bg); stroke: var(--client); }
+.g { fill: var(--cloud-bg);  stroke: var(--cloud); }   .w { fill: var(--warn-bg);   stroke: var(--warn); }
+.band { fill: var(--sunk); stroke: var(--band-line); stroke-width: 1; }   /* quiet panel; hairline only in dark */
+.q-okb  { fill: var(--ok-bg); stroke: var(--ok); }
+.q-lane, .q-card { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; }
+
+/* type */
+.q-h   { fill: var(--ink);   font: 700 15px "Public Sans", "PingFang SC", sans-serif; }   /* card title */
+.q-t   { fill: var(--ink);   font: 600 14px "Public Sans", "PingFang SC", sans-serif; }   /* lane name, step title, figure title */
+.q-l   { fill: var(--ink);   font: 400 13.5px "Public Sans", "PingFang SC", sans-serif; } /* arrow label, body line */
+.q-s   { fill: var(--muted); font: 400 12.5px "Public Sans", "PingFang SC", sans-serif; } /* sub-line, role, prose label */
+.q-c   { fill: var(--ink-2); font: 500 12.5px "IBM Plex Mono", monospace; }              /* identifiers, events, paths */
+.q-cs  { fill: var(--muted); font: 400 11.5px "IBM Plex Mono", monospace; }              /* small mono, the size floor */
+.q-n   { fill: var(--surface); font: 700 11.5px "Public Sans", sans-serif; }             /* digit in a step circle */
+.q-idx { fill: var(--kernel); font: 700 13px "Public Sans", sans-serif; }                /* card index */
+.tmb   { font-weight: 600; }                                                             /* tspan: bold the page's own product */
+.q-halo, .q-halo-sunk { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+.q-halo-sunk { stroke: var(--sunk); }                                                    /* label on a .band panel */
+
+/* lines */
+.q-life { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 6; fill: none; }                               /* lifeline, gridline */
+.q-ar   { stroke: var(--ink-2); stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }      /* call / request */
+.q-as   { stroke: var(--ink-2); stroke-width: 1.6; fill: none; stroke-dasharray: 6 5; stroke-linecap: round; }        /* reply / stream / event / fallback */
+.q-ah   { fill: var(--ink-2); }                                                                                       /* arrowhead */
+
+/* accents: dots (step circles), strokes (arrows), emphasis (text) */
+.q-dot { fill: var(--ink-2); }
+.qd-k { fill: var(--kernel); } .qd-c { fill: var(--core); } .qd-m { fill: var(--model); } .qd-x { fill: var(--exec); }
+.qd-d { fill: var(--data); }   .qd-u { fill: var(--client); } .qd-g { fill: var(--cloud); } .qd-w { fill: var(--warn); } .qd-ok { fill: var(--ok); }
+.qs-k { stroke: var(--kernel); } .qs-c { stroke: var(--core); } .qs-m { stroke: var(--model); } .qs-x { stroke: var(--exec); }
+.qs-d { stroke: var(--data); }   .qs-u { stroke: var(--client); } .qs-g { stroke: var(--cloud); } .qs-w { stroke: var(--warn); } .qs-ok { stroke: var(--ok); }
+.qe-k { fill: var(--kernel); } .qe-c { fill: var(--core); } .qe-m { fill: var(--model); } .qe-x { fill: var(--exec); }
+.qe-d { fill: var(--data); }   .qe-u { fill: var(--client); } .qe-g { fill: var(--cloud); } .qe-w { fill: var(--warn); } .qe-ok { fill: var(--ok); } .qe-mu { fill: var(--muted); }
+
+/* mock UI buttons inside a drawing (primary / secondary) */
+.q-btn  { fill: var(--ink); } .q-btn2 { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.q-btnt { fill: var(--surface); font: 600 12px "Public Sans", sans-serif; } .q-btnt2 { fill: var(--ink); font: 600 12px "Public Sans", sans-serif; }
+
+/* linked cards: <a href="relative#anchor"> around a card's rect and texts */
+svg a { cursor: pointer; }
+svg a:focus { outline: none; }
+svg a:hover > rect:first-child, svg a:focus-visible > rect:first-child { stroke-width: 2.4px; }
+svg a:focus-visible > rect:first-child { stroke: var(--ink); }
+svg a:hover .q-h, svg a:focus-visible .q-h { text-decoration: underline; text-underline-offset: 3px; }
+
+/* HTML legend, for a page-level role key only: the PNG button copies just the svg, so a figure's own key is drawn inside it.
+   <p class="legend"><span><span class="sw c"></span>core</span> <span><span class="ln dash"></span>reply</span></p>
+   .sw takes a role class (k c m x d u g w ok), or card / band / closed; add dash for a dashed outline. .ln is a line sample. */
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.85rem; color: var(--muted); margin: 10px 0 0; }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid; vertical-align: -2px; margin-right: 6px; }
+.sw.k { background: var(--kernel-bg); border-color: var(--kernel); } .sw.c { background: var(--core-bg); border-color: var(--core); }
+.sw.m { background: var(--model-bg); border-color: var(--model); }   .sw.x { background: var(--exec-bg); border-color: var(--exec); }
+.sw.d { background: var(--data-bg); border-color: var(--data); }     .sw.u { background: var(--client-bg); border-color: var(--client); }
+.sw.g { background: var(--cloud-bg); border-color: var(--cloud); }   .sw.w { background: var(--warn-bg); border-color: var(--warn); }
+.sw.ok { background: var(--ok-bg); border-color: var(--ok); }
+.sw.card { background: var(--surface); border-color: var(--line); }  .sw.band { background: var(--sunk); border-color: var(--line); }
+.sw.dash { border-style: dashed; }                                       /* modifier: an optional or partial box */
+.sw.closed { background: var(--surface); border-color: var(--cloud); border-style: dashed; }   /* closed or absent */
+.ln { display: inline-block; width: 28px; height: 0; border-top: 2px solid var(--ink-2); vertical-align: 4px; margin-right: 6px; }
+.ln.dash { border-top-style: dashed; }
+
+/* PNG download button: chart-download.js puts it in the top-right corner of each chart card.
+   It is a child of the <figure>, placed just before the card; a strip above the svg keeps it off the chart. */
+figure.has-dl { position: relative; }
+figure.has-dl > .fig-dl-card::before { content: ""; display: block; height: var(--fig-dl-strip, 16px); }
+figure.has-dl-bare { padding-top: 36px; }
+figure.has-dl-bare > .fig-dl { top: 0; }                 /* in the reserved strip, not on the svg below it */
+.fig-dl {
+  position: absolute; right: 8px; margin-top: 6px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px 0 7px;
+  font: 500 11px/1 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  color: var(--muted, GrayText);
+  background: var(--surface, Canvas);
+  border: 1px solid var(--line, GrayText);
+  border-radius: 7px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.fig-dl svg { display: block; flex: none; }
+.fig-dl-label { min-width: 3ch; text-align: center; }
+.fig-dl:hover { color: var(--ink, CanvasText); border-color: var(--ink-2, CanvasText); }
+.fig-dl:focus-visible {
+  color: var(--ink, CanvasText); border-color: var(--ink-2, CanvasText);
+  outline: 2px solid var(--ink-2, CanvasText); outline-offset: 2px;
+}
+.fig-dl[aria-busy="true"] { cursor: progress; }
+.fig-dl.is-done, .fig-dl.is-error { color: var(--ink, CanvasText); border-color: var(--ink-2, CanvasText); }
+.fig-dl[hidden] { display: none; }
+figure.dl-off > .fig-dl-card::before { display: none; }
+figure.dl-off.has-dl-bare { padding-top: 0; }
+@media (prefers-reduced-motion: reduce) { .fig-dl { transition: none; } }
+@media print {
+  .fig-dl { display: none !important; }
+  figure.has-dl > .fig-dl-card::before { display: none; }
+  figure.has-dl-bare { padding-top: 0; }
+}

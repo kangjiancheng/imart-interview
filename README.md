@@ -1,22 +1,58 @@
-# AI Agent 面试题库 · offline app
+# iMart Library · Jace's interview and engineering knowledge library
 
-Open <https://kangjiancheng.github.io/imart-interview/> in Safari → Share → **Add to Home Screen**.
-After the first open it works with no connection; when online it picks up a new version on the next open.
+Read it: <https://kangjiancheng.github.io/imart-interview/>. In Safari: Share → **Add to Home Screen**; after the first
+open it works with no connection.
 
-Built from the claude.ai artifact "AI Agent 面试题库" (`c9323029-3939-4faf-9c5b-b5d0f5494cb3`).
+| Topic | Page | What is inside | Chinese / English |
+|---|---|---|---|
+| Interview · 面试题库 | `index.html` | 7 parts, 19 chapters, 225 questions, 31 charts | complete in both |
+| Python | `python.html` | 10 parts, 36 chapters: the language, asyncio, typing, LLM APIs, agent patterns, serving | Chinese titles, lesson titles and key points; English body |
+| SQL | `sql.html` | 29 chapters: SQL from zero, PostgreSQL, pgvector, tables for agents, operations | Chinese titles, lesson titles and key points; English body |
+| DeepSeek Harness | `dsh.html` | 35 chapters: how the harness works; chapter 0 lists what changed up to dsh-v0.3.0-rc.4 | Chinese chapter titles, key points and change notes; English body |
+
+Every page has the same frame: **top bar = topics**, **left sidebar = parts → chapters → lessons**, search,
+"mark done" progress, 中文 / EN switch (remembered across pages).
+
+## Folders
+- `source/` the pages of the claude.ai artifact `c9323029-3939-4faf-9c5b-b5d0f5494cb3`, exactly as uploaded there.
+- `topics/` what the Python, SQL and DeepSeek Harness pages are built from: `src/` (English originals), `zh/parts/*.py`
+  (Chinese layer and corrections), `review/REVIEW.md` (what was checked, how, and every correction).
+- `frame/` the shared look: `topics.json` (the top bar), `kb.css`, `kb-doc.css`, `kb-doc.js`, and the chart kit.
+- `tools/` the scripts below. `fonts/` IBM Plex Mono (SIL Open Font License 1.1, from @fontsource/ibm-plex-mono).
+- At the root: built files (`*.html`, `sw.js`, `manifest.webmanifest`, `icon-*.png`). Never edit them by hand.
 
 ## Updating (for Jace and for Claude sessions)
-Every change to the artifact goes here too, in the same turn:
-1. Replace `source/index.html` with the artifact's current `index.html` (unchanged).
-2. `python3 tools/build.py` (local fonts, home-screen app, offline service worker; see the script's notes).
-3. Commit and push `main`. GitHub Pages publishes it in a few minutes.
+Every change to the artifact goes here too, in the same turn, and the other way round:
+1. Edit. Interview: `source/index.html`, then `python3 tools/renumber.py`. Other topics: `topics/…`, then
+   `python3 tools/zh_merge.py TOPIC` and `python3 tools/make_TOPIC.py` (DeepSeek Harness: `make_dsh_changes.py` first).
+   Never edit `source/python.html`, `sql.html` or `dsh.html` directly: they are generated.
+2. `python3 tools/frame.py source` puts the current top bar and frame into every page.
+3. `python3 tools/build.py` writes the offline app. `python3 tools/t_app.py` tests it (phone, desktop, both languages, offline).
+4. Update the artifact with all files of `source/`, commit, push `main`.
 
-Files: `index.html`, `sw.js`, `manifest.webmanifest`, `icon-*.png` are built — don't edit them by hand.
-`fonts/` holds IBM Plex Mono (SIL Open Font License 1.1, from @fontsource/ibm-plex-mono).
+Python packages for the builds: `markdown`, `pygments`; for the tests: `playwright`.
 
-## Adding, moving or deleting questions (since the Dec 2026 restructure)
+## Adding a topic (Java, backend, agents …)
+1. Add a line to `frame/topics.json`: `{"id", "file", "zh", "en", "count"}`. The top bar on every page follows it.
+2. Write `tools/make_ID.py`: turn the source into `<section class="kb-ch" id data-part="K|中文" data-part-en="K|English">` blocks
+   and call `kblib.page(...)`. `make_sql.py` is the example for one Markdown file, `make_python.py` for HTML pages.
+   The sidebar, search, progress, language switch and phone menu then come from the frame.
+3. Put the source in `topics/src/ID/`, the Chinese layer in `topics/zh/parts/ID_*.py`.
+4. Follow the rules below, then steps 2–4 above.
+
+Rules for every topic:
+- **Review before integrating.** Read the whole source, run what can be run, check version-dependent facts against the
+  current official source, and log it in `topics/review/REVIEW.md` with the date. Corrections go in `fix`
+  (`[old text, new text, reason]`), so the original stays untouched and every change is visible.
+- **Both languages, each written naturally.** Same facts, own wording; never a sentence-by-sentence translation. If a
+  part exists in one language only, the page says so.
+- **DeepSeek Harness follows its repository.** On an update, compare with the latest tag of deepseek-ai/deepseek-harness, read the
+  new upgrade guides (`docs/upgrade-guide/`), refresh `topics/dsh_guides.json`, `dsh_gone.txt` and the `upd` notes.
+- **This repository is public.** No employer internals and no links into private notes in the tutorial topics.
+
+## The Interview page: adding, moving or deleting questions
 `source/index.html` is the only source: one file, no fragments and no generator. Edit it, then run
-`python3 tools/renumber.py`, then `python3 tools/build.py`, and publish the same `source/index.html` to the artifact.
+`python3 tools/renumber.py`, then `python3 tools/build.py`, and update the artifact with the same `source/index.html`.
 
 - **Never type a number.** `tools/renumber.py` writes the chapter and question numbers, the whole sidebar
   (`<nav id="nav">`), the parts overview (between `<!--parts-->` and `<!--/parts-->`), the text of every

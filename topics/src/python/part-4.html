@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Part 4 · Errors, Logging, Testing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="index.html">py<b>/</b>agent</a>
+  <nav class="parts" aria-label="Parts">
+    <a href="index.html">Map</a>
+    <a href="part-0.html">0 Setup</a><a href="part-1.html">1 Language</a><a href="part-2.html">2 Types</a>
+    <a href="part-3.html">3 Async</a><a href="part-4.html" aria-current="page">4 Errors &amp; tests</a><a href="part-5.html">5 Security</a>
+    <a href="part-6.html">6 Performance</a><a href="part-7.html">7 Agents</a><a href="part-8.html">8 Reference</a><a href="part-9.html">9 Deploy</a>
+  </nav>
+</div></header>
+
+<main class="page">
+  <div class="read">
+    <div class="eyebrow">Part 4 · Sections 25–28</div>
+    <h1>Errors, logging, testing, tooling</h1>
+    <p class="lede">The parts of a backend nobody demos: catching the right exception, writing logs you can query, testing an agent without calling Claude, and the Python versions of ESLint, Prettier, tsc and husky.</p>
+    <div class="legend">
+      <span><span class="sw c"></span>your Python code</span><span><span class="sw u"></span>JS/TS you know</span>
+      <span><span class="sw m"></span>Claude / model</span><span><span class="sw x"></span>tools, I/O, tasks</span>
+      <span><span class="sw d"></span>files, config, storage</span><span><span class="sw k"></span>runtime &amp; framework</span>
+      <span><span class="sw w"></span>trap / attack</span><span><span class="sw ok"></span>correct result</span>
+    </div>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><ol>
+      <li><a href="#s25"><span class="n">25</span>Exceptions: hierarchy, chaining, custom errors</a></li>
+      <li><a href="#s26"><span class="n">26</span>Logging: stop using print</a></li>
+      <li><a href="#s27"><span class="n">27</span>Testing with pytest</a></li>
+      <li><a href="#s28"><span class="n">28</span>Code quality tooling: ruff, ty, pre-commit</a></li>
+    </ol></nav>
+  </div>
+
+  <!-- ═══════════════════════════ 25 ═══════════════════════════ -->
+  <section id="s25">
+    <h2><span class="num">25</span>Exceptions: hierarchy, chaining, custom errors</h2>
+
+    <h3 id="s25-1">25.1 The basics</h3>
+    <div class="read">
+      <p>Same idea as <code>try/catch/finally</code>, with two additions: several typed <code>except</code> clauses, and an <code>else</code> block that runs only when <code>try</code> raised nothing. <code>raise</code> is <code>throw</code>.</p>
+    </div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>try / except / else / finally</span></div>
+<pre><code class="py">try:
+    result = risky_operation()
+except ValueError as e:
+    print(f"bad value: {e}")
+except (TypeError, KeyError) as e:      # catch several types
+    print(f"type or key problem: {e}")
+except Exception as e:                  # anything else
+    print(f"unexpected: {e}")
+else:
+    print("no exception was raised")     # runs only if try succeeded
+finally:
+    cleanup()                            # always runs
+
+raise ValueError("Invalid input")        # like `throw new Error(...)`</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>try / catch / finally</span></div>
+<pre><code class="js">try {
+  const result = riskyOperation();
+} catch (e) {
+  // one catch for everything; branch with instanceof
+  if (e instanceof RangeError) { ... }
+} finally {
+  cleanup();
+}
+
+throw new Error("Invalid input");</code></pre></div>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 340" style="min-width:880px" role="img"
+          aria-label="Which block runs when. The try block runs first. If it raises nothing, the else block runs, then finally, and execution continues after the statement. If it raises ValueError, the first matching except clause runs, then finally, and execution continues. If no except clause matches, finally still runs and the exception keeps propagating to the caller.">
+          <defs><marker id="p4f1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- try -->
+          <rect x="22" y="140" width="170" height="84" rx="12" class="c" stroke-width="2.2"/>
+          <text x="40" y="168" class="q-h">try:</text>
+          <text x="40" y="190" class="q-c">risky_operation()</text>
+          <text x="40" y="210" class="q-s">always runs first</text>
+          <!-- else -->
+          <rect x="320" y="40" width="230" height="70" rx="12" class="c" stroke-width="1.3"/>
+          <text x="338" y="66" class="q-h">else:</text>
+          <text x="338" y="88" class="q-s">only if try raised nothing</text>
+          <!-- except -->
+          <rect x="320" y="145" width="230" height="70" rx="12" class="w" stroke-width="1.3"/>
+          <text x="338" y="171" class="q-h">except ValueError:</text>
+          <text x="338" y="193" class="q-s">first matching clause wins</text>
+          <!-- finally -->
+          <rect x="620" y="40" width="140" height="280" rx="12" class="c" stroke-width="1.3"/>
+          <text x="690" y="166" class="q-h" text-anchor="middle">finally:</text>
+          <text x="690" y="188" class="q-s" text-anchor="middle">always runs</text>
+          <text x="690" y="206" class="q-c" text-anchor="middle">cleanup()</text>
+          <!-- outcomes -->
+          <rect x="826" y="100" width="154" height="54" rx="27" class="q-okb" stroke-width="1.4"/>
+          <text x="903" y="123" class="q-t qe-ok" text-anchor="middle">continue</text>
+          <text x="903" y="141" class="q-s" text-anchor="middle">after the block</text>
+          <rect x="826" y="262" width="154" height="54" rx="27" class="w" stroke-width="1.4"/>
+          <text x="903" y="285" class="q-t qe-w" text-anchor="middle">propagates</text>
+          <text x="903" y="303" class="q-s" text-anchor="middle">up to the caller</text>
+          <!-- arrows from try -->
+          <path d="M192,160 C250,160 262,75 316,75" class="q-ar qs-ok" marker-end="url(#p4f1a)"/>
+          <text x="236" y="104" class="q-s q-halo" text-anchor="middle">no exception</text>
+          <line x1="192" y1="182" x2="316" y2="182" class="q-ar qs-w" marker-end="url(#p4f1a)"/>
+          <text x="254" y="174" class="q-s q-halo" text-anchor="middle">ValueError</text>
+          <path d="M192,208 C250,208 262,290 320,290 H616" class="q-ar qs-w" marker-end="url(#p4f1a)"/>
+          <text x="440" y="281" class="q-s q-halo" text-anchor="middle">raised, but no clause matches</text>
+          <line x1="550" y1="75" x2="616" y2="75" class="q-ar" marker-end="url(#p4f1a)"/>
+          <text x="583" y="66" class="q-s q-halo" text-anchor="middle">then</text>
+          <line x1="550" y1="180" x2="616" y2="180" class="q-ar" marker-end="url(#p4f1a)"/>
+          <text x="583" y="171" class="q-s q-halo" text-anchor="middle">then</text>
+          <line x1="760" y1="127" x2="822" y2="127" class="q-ar qs-ok" marker-end="url(#p4f1a)"/>
+          <text x="791" y="118" class="q-s q-halo" text-anchor="middle">handled</text>
+          <line x1="760" y1="289" x2="822" y2="289" class="q-ar qs-w" marker-end="url(#p4f1a)"/>
+          <text x="791" y="280" class="q-s q-halo" text-anchor="middle">re-raise</text>
+        </svg>
+      </div>
+      <figcaption><b>Three paths, one exit.</b> <code>else</code> is the "it worked" branch that is <em>not</em> protected by the except clauses; <code>finally</code> runs on every path, including the one where the error escapes.</figcaption>
+    </figure>
+
+    <h3 id="s25-2">25.2 Catch specifically, most-specific first</h3>
+    <div class="read">
+      <p>Python checks <code>except</code> clauses top to bottom and runs the first one whose type matches (including subclasses). So the narrow types go first, and a catch-all <code>except Exception</code> goes last, if at all.</p>
+    </div>
+    <div>
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Poor</span><span>one bucket for every failure</span></div>
+<pre><code class="py"># you cannot tell a bad API key from a network blip
+except Exception as e:
+    return {"error": str(e)}</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Good</span><span>each failure gets its own treatment</span></div>
+<pre><code class="py">import anthropic
+
+try:
+    response = await planner.ainvoke(messages)
+except anthropic.AuthenticationError:
+    raise RuntimeError("Invalid ANTHROPIC_API_KEY — check your .env")
+except anthropic.RateLimitError as e:
+    retry_after = int(e.response.headers.get("retry-after", "60"))
+    raise RuntimeError(f"Rate limited; retry in {retry_after}s")
+except anthropic.BadRequestError as exc:
+    raise RuntimeError(
+        "The conversation history sent to Claude was malformed "
+        "(a tool_use block had no matching tool_result). Start a new session."
+    ) from exc
+except anthropic.APIStatusError as e:
+    if e.status_code &gt;= 500:
+        raise RuntimeError(f"Anthropic is unavailable ({e.status_code}); retry shortly.")
+    raise
+except anthropic.APIConnectionError:
+    raise RuntimeError("Network error reaching the Anthropic API")</code></pre></div>
+    </div>
+    <div class="read">
+      <p>The value: the person reading the log learns what to <em>do</em>, not only that something failed. A raw 400 becomes an instruction. The order matters because <code>AuthenticationError</code>, <code>RateLimitError</code> and <code>BadRequestError</code> are all subclasses of <code>APIStatusError</code>; put that one first and it would swallow the others.</p>
+    </div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 470" style="min-width:880px" role="img"
+          aria-label="The exception class tree. BaseException is the root. Under it sit Exception, asyncio.CancelledError, and KeyboardInterrupt and SystemExit. Under Exception sit three families: built-ins such as ValueError, TypeError, KeyError and RuntimeError; your own AgentError with subclasses GuardrailBlocked, ToolExecutionError and RetrievalUnavailable; and the Anthropic SDK's APIError, which splits into APIConnectionError and APIStatusError, whose subclasses are BadRequestError 400, AuthenticationError 401, RateLimitError 429 and InternalServerError for 5xx.">
+          <!-- root -->
+          <rect x="380" y="18" width="240" height="50" rx="12" class="k" stroke-width="1.6"/>
+          <text x="500" y="40" class="q-c" text-anchor="middle">BaseException</text>
+          <text x="500" y="58" class="q-s" text-anchor="middle">the root of everything raisable</text>
+          <!-- trunk to row 1 -->
+          <line x1="500" y1="68" x2="500" y2="88" class="q-ar"/>
+          <line x1="250" y1="88" x2="880" y2="88" class="q-ar"/>
+          <line x1="250" y1="88" x2="250" y2="108" class="q-ar"/><line x1="660" y1="88" x2="660" y2="108" class="q-ar"/><line x1="880" y1="88" x2="880" y2="108" class="q-ar"/>
+          <text x="512" y="82" class="q-s q-halo">subclasses</text>
+          <!-- row 1 -->
+          <rect x="120" y="108" width="260" height="52" rx="12" class="c" stroke-width="2.2"/>
+          <text x="250" y="131" class="q-c" text-anchor="middle">Exception</text>
+          <text x="250" y="150" class="q-s" text-anchor="middle">what except Exception catches</text>
+          <rect x="560" y="108" width="200" height="52" rx="12" class="w" stroke-width="1.4"/>
+          <text x="660" y="131" class="q-c" text-anchor="middle">CancelledError</text>
+          <text x="660" y="150" class="q-s" text-anchor="middle">asyncio · NOT an Exception</text>
+          <rect x="780" y="108" width="200" height="52" rx="12" class="g" stroke-width="1.4"/>
+          <text x="880" y="131" class="q-c" text-anchor="middle">KeyboardInterrupt</text>
+          <text x="880" y="150" class="q-s" text-anchor="middle">and SystemExit</text>
+          <!-- trunk to families -->
+          <line x1="250" y1="160" x2="250" y2="180" class="q-ar"/>
+          <line x1="172" y1="180" x2="828" y2="180" class="q-ar"/>
+          <line x1="172" y1="180" x2="172" y2="200" class="q-ar"/><line x1="500" y1="180" x2="500" y2="200" class="q-ar"/><line x1="828" y1="180" x2="828" y2="200" class="q-ar"/>
+          <!-- family 1: built-ins -->
+          <rect x="22" y="200" width="300" height="250" rx="14" class="band"/>
+          <text x="40" y="224" class="q-t">Built-ins</text>
+          <text x="40" y="242" class="q-s">raise these for bad input or state</text>
+          <rect x="38" y="258" width="128" height="40" rx="10" class="c" stroke-width="1.2"/><text x="102" y="283" class="q-c" text-anchor="middle">ValueError</text>
+          <rect x="178" y="258" width="128" height="40" rx="10" class="c" stroke-width="1.2"/><text x="242" y="283" class="q-c" text-anchor="middle">TypeError</text>
+          <rect x="38" y="310" width="128" height="40" rx="10" class="c" stroke-width="1.2"/><text x="102" y="335" class="q-c" text-anchor="middle">KeyError</text>
+          <rect x="178" y="310" width="128" height="40" rx="10" class="c" stroke-width="1.2"/><text x="242" y="335" class="q-c" text-anchor="middle">RuntimeError</text>
+          <text x="40" y="380" class="q-s">KeyError is a LookupError;</text>
+          <text x="40" y="398" class="q-s">RuntimeError is the usual "wrap it</text>
+          <text x="40" y="416" class="q-s">with a readable message" type</text>
+          <!-- family 2: yours -->
+          <rect x="350" y="200" width="300" height="250" rx="14" class="band"/>
+          <text x="368" y="224" class="q-t">Yours</text>
+          <text x="368" y="242" class="q-s">one base class per service</text>
+          <rect x="366" y="258" width="268" height="40" rx="10" class="c" stroke-width="1.6"/><text x="500" y="283" class="q-c" text-anchor="middle">AgentError</text>
+          <line x1="378" y1="298" x2="378" y2="420" class="q-ar qs-c"/>
+          <line x1="378" y1="328" x2="390" y2="328" class="q-ar qs-c"/><line x1="378" y1="374" x2="390" y2="374" class="q-ar qs-c"/><line x1="378" y1="420" x2="390" y2="420" class="q-ar qs-c"/>
+          <rect x="390" y="310" width="244" height="36" rx="10" class="w" stroke-width="1.2"/><text x="406" y="333" class="q-c">GuardrailBlocked</text>
+          <rect x="390" y="356" width="244" height="36" rx="10" class="x" stroke-width="1.2"/><text x="406" y="379" class="q-c">ToolExecutionError</text>
+          <rect x="390" y="402" width="244" height="36" rx="10" class="d" stroke-width="1.2"/><text x="406" y="425" class="q-c">RetrievalUnavailable</text>
+          <!-- family 3: anthropic -->
+          <rect x="678" y="200" width="300" height="250" rx="14" class="band"/>
+          <text x="696" y="224" class="q-t">anthropic SDK</text>
+          <text x="696" y="242" class="q-s">raised by client.messages.create</text>
+          <rect x="694" y="258" width="268" height="40" rx="10" class="m" stroke-width="1.6"/><text x="828" y="283" class="q-c" text-anchor="middle">APIError</text>
+          <line x1="706" y1="298" x2="706" y2="374" class="q-ar qs-m"/>
+          <line x1="706" y1="328" x2="718" y2="328" class="q-ar qs-m"/><line x1="706" y1="374" x2="718" y2="374" class="q-ar qs-m"/>
+          <rect x="718" y="310" width="244" height="36" rx="10" class="m" stroke-width="1.2"/><text x="734" y="333" class="q-c">APIConnectionError</text>
+          <rect x="718" y="356" width="244" height="82" rx="10" class="m" stroke-width="1.2"/>
+          <text x="734" y="379" class="q-c">APIStatusError</text>
+          <text x="734" y="401" class="q-cs">BadRequest 400 · Auth 401</text>
+          <text x="734" y="421" class="q-cs">RateLimit 429 · Internal 5xx</text>
+        </svg>
+      </div>
+      <figcaption><b>Catch at the level you mean.</b> <code>except AgentError</code> takes all three of yours; <code>except anthropic.APIStatusError</code> takes every HTTP error from Claude. <code>CancelledError</code> sits outside <code>Exception</code> on purpose (see 25.7).</figcaption>
+    </figure>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 360" style="min-width:880px" role="img"
+          aria-label="What to do with each Anthropic error. A 401 AuthenticationError and a 400 BadRequestError fail fast, because retrying cannot fix a wrong key or a malformed history. A 429 RateLimitError waits for the retry-after header. A 5xx status and an APIConnectionError are transient, so retry shortly with backoff.">
+          <defs><marker id="p4f3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="146" width="230" height="84" rx="12" class="c" stroke-width="2.2"/>
+          <text x="40" y="172" class="q-h">Call to Claude fails</text>
+          <text x="40" y="194" class="q-c">messages.create(...)</text>
+          <text x="40" y="214" class="q-s">which exception came back?</text>
+          <!-- cards -->
+          <rect x="560" y="22" width="420" height="54" rx="10" class="w" stroke-width="1.3"/>
+          <text x="578" y="44" class="q-t">AuthenticationError → fail fast</text>
+          <text x="578" y="64" class="q-s">wrong or missing key · retrying cannot help · fix .env</text>
+          <rect x="560" y="88" width="420" height="54" rx="10" class="w" stroke-width="1.3"/>
+          <text x="578" y="110" class="q-t">BadRequestError → fail fast</text>
+          <text x="578" y="130" class="q-s">malformed history (orphan tool_use) · start a new session</text>
+          <rect x="560" y="154" width="420" height="54" rx="10" class="g" stroke-width="1.3"/>
+          <text x="578" y="176" class="q-t">RateLimitError → wait, then retry</text>
+          <text x="578" y="196" class="q-s">read e.response.headers["retry-after"] (default 60 s)</text>
+          <rect x="560" y="220" width="420" height="54" rx="10" class="g" stroke-width="1.3"/>
+          <text x="578" y="242" class="q-t">APIStatusError ≥ 500 → retry shortly</text>
+          <text x="578" y="262" class="q-s">Anthropic is overloaded or down · back off · otherwise re-raise</text>
+          <rect x="560" y="286" width="420" height="54" rx="10" class="g" stroke-width="1.3"/>
+          <text x="578" y="308" class="q-t">APIConnectionError → retry shortly</text>
+          <text x="578" y="328" class="q-s">no HTTP response at all · DNS, TLS, timeout</text>
+          <!-- forks -->
+          <path d="M252,170 C330,170 360,49 470,49 H556" class="q-ar qs-w" marker-end="url(#p4f3a)"/>
+          <text x="520" y="42" class="q-c q-halo" text-anchor="end">401</text>
+          <path d="M252,180 C330,180 360,115 470,115 H556" class="q-ar qs-w" marker-end="url(#p4f3a)"/>
+          <text x="520" y="108" class="q-c q-halo" text-anchor="end">400</text>
+          <path d="M252,188 C330,188 360,181 470,181 H556" class="q-as qs-g" marker-end="url(#p4f3a)"/>
+          <text x="520" y="174" class="q-c q-halo" text-anchor="end">429</text>
+          <path d="M252,198 C330,198 360,247 470,247 H556" class="q-as qs-g" marker-end="url(#p4f3a)"/>
+          <text x="520" y="240" class="q-c q-halo" text-anchor="end">5xx</text>
+          <path d="M252,208 C330,208 360,313 470,313 H556" class="q-as qs-g" marker-end="url(#p4f3a)"/>
+          <text x="520" y="306" class="q-c q-halo" text-anchor="end">no reply</text>
+        </svg>
+      </div>
+      <figcaption><b>Permanent errors fail fast; transient ones retry.</b> Solid brick forks end the request with a clear message. Dashed gray forks are worth another attempt. The SDK already retries connection errors, 408, 409, 429 and 5xx twice with backoff (<code>max_retries=2</code>) before it raises.</figcaption>
+    </figure>
+
+    <h3 id="s25-3">25.3 Exception chaining: <code>raise ... from</code></h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>wrap, keep the cause</span></div>
+<pre><code class="py">except anthropic.InternalServerError as exc:
+    raise RuntimeError(
+        "Anthropic is temporarily unavailable (503)."
+    ) from exc
+
+raise NewError("context") from exc   # explicit cause
+raise NewError("context") from None  # hide the original</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>ES2022 error cause</span></div>
+<pre><code class="js">catch (exc) {
+  throw new Error(
+    "Anthropic is temporarily unavailable (503).",
+    { cause: exc },
+  );
+}</code></pre></div>
+    </div>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 300" style="min-width:880px" role="img"
+          aria-label="Exception chaining. A new RuntimeError points back to the original InternalServerError through its __cause__ attribute, set by raise from exc. Three variants: raise from exc sets __cause__ and the traceback says the first was the direct cause of the second; a plain raise inside except sets __context__ implicitly and the traceback says another exception occurred during handling; raise from None hides the original.">
+          <defs><marker id="p4f4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="30" width="300" height="70" rx="12" class="m" stroke-width="1.4"/>
+          <text x="40" y="58" class="q-c">InternalServerError</text>
+          <text x="40" y="80" class="q-s">the root cause · status 503 from Claude</text>
+          <rect x="620" y="30" width="358" height="70" rx="12" class="c" stroke-width="2.2"/>
+          <text x="638" y="58" class="q-c">RuntimeError</text>
+          <text x="638" y="80" class="q-s">"Anthropic is temporarily unavailable (503)."</text>
+          <line x1="620" y1="65" x2="326" y2="65" class="q-as" marker-end="url(#p4f4a)"/>
+          <text x="473" y="55" class="q-c q-halo" text-anchor="middle">__cause__</text>
+          <text x="473" y="88" class="q-s q-halo" text-anchor="middle">set by raise … from exc</text>
+          <!-- three variants -->
+          <rect x="22" y="140" width="306" height="140" rx="12" class="q-okb" stroke-width="1.4"/>
+          <text x="40" y="166" class="q-c qe-ok">raise New(...) from exc</text>
+          <text x="40" y="192" class="q-s">__cause__ = exc</text>
+          <text x="40" y="212" class="q-s">traceback shows both, joined by</text>
+          <text x="40" y="232" class="q-s">"…was the direct cause of…"</text>
+          <text x="40" y="262" class="q-t qe-ok">use this when re-raising</text>
+          <rect x="347" y="140" width="306" height="140" rx="12" class="g" stroke-width="1.3"/>
+          <text x="365" y="166" class="q-c">raise New(...)</text>
+          <text x="365" y="192" class="q-s">__context__ = exc (implicit)</text>
+          <text x="365" y="212" class="q-s">"During handling of the above,</text>
+          <text x="365" y="232" class="q-s">another exception occurred"</text>
+          <text x="365" y="262" class="q-t">reads like a bug in your handler</text>
+          <rect x="672" y="140" width="306" height="140" rx="12" class="g" stroke-width="1.3"/>
+          <text x="690" y="166" class="q-c">raise New(...) from None</text>
+          <text x="690" y="192" class="q-s">original hidden from the traceback</text>
+          <text x="690" y="212" class="q-s">only when the cause is pure noise</text>
+          <text x="690" y="232" class="q-s">to whoever reads the error</text>
+          <text x="690" y="262" class="q-t">rare, deliberate</text>
+        </svg>
+      </div>
+      <figcaption><b>The cause travels with the new error.</b> Without <code>from exc</code> you lose the root cause and debug blind. Always use <code>from</code> when you re-raise as a different type.</figcaption>
+    </figure>
+
+    <h3 id="s25-4">25.4 Custom exception types</h3>
+    <div class="read"><p>Define a small hierarchy so callers can catch at the right granularity, and attach structured fields for your logs.</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>errors.py</span></div>
+<pre><code class="py">class AgentError(Exception):
+    """Base class for all agent-service errors."""
+
+class GuardrailBlocked(AgentError):
+    def __init__(self, reason: str, category: str):
+        super().__init__(f"Blocked by guardrail: {reason}")
+        self.reason = reason
+        self.category = category
+
+class ToolExecutionError(AgentError):
+    def __init__(self, tool_name: str, cause: Exception):
+        super().__init__(f"Tool {tool_name} failed: {cause}")
+        self.tool_name = tool_name
+
+class RetrievalUnavailable(AgentError):
+    """Milvus is unreachable.
+
+    The caller may choose to continue without RAG.
+    """</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">JS / TS</span><span>errors.ts</span></div>
+<pre><code class="js">class AgentError extends Error {}
+
+class GuardrailBlocked extends AgentError {
+  constructor(
+    public reason: string,
+    public category: string,
+  ) {
+    super(`Blocked by guardrail: ${reason}`);
+    this.name = "GuardrailBlocked";
+  }
+}
+
+// catch (e) { if (e instanceof AgentError) ... }</code></pre></div>
+    </div>
+    <div class="read"><p>Now a caller writes <code>except AgentError</code> for "anything we defined", or <code>except GuardrailBlocked</code> for one case, and <code>exc.reason</code> / <code>exc.category</code> carry detail into the logs.</p></div>
+
+    <h3 id="s25-5">25.5 FastAPI error handling</h3>
+    <div class="read"><p>For one-off HTTP errors raise <code>HTTPException</code>. For your own types, register a handler once instead of wrapping every route in <code>try</code>.</p></div>
+<div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>one handler per error type</span></div>
+<pre><code class="py">from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
+
+raise HTTPException(status_code=422, detail="Message blocked by content policy")
+
+@app.exception_handler(GuardrailBlocked)
+async def guardrail_handler(request: Request, exc: GuardrailBlocked):
+    return JSONResponse(
+        status_code=422,
+        content={"error": "guardrail_blocked", "reason": exc.reason, "category": exc.category},
+    )
+
+@app.exception_handler(RetrievalUnavailable)
+async def retrieval_handler(request: Request, exc: RetrievalUnavailable):
+    return JSONResponse(status_code=503, content={"error": "retrieval_unavailable"})</code></pre></div>
+    <div class="note js"><span class="tag">If you know JS</span><p>This is Express's error middleware (<code>app.use((err, req, res, next) =&gt; …)</code>), except FastAPI dispatches on the exception class, so each type gets its own small handler.</p></div>
+    <div class="note trap"><span class="tag">Trap</span><p>Never return the raw exception string to a client. <code>str(e)</code> can contain file paths, SQL, connection strings or fragments of an API key. Log the detail; return a stable error code. See <a href="part-5.html#s29">section 29</a>.</p></div>
+
+    <h3 id="s25-6">25.6 When <code>except: pass</code> is acceptable</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Silent</span><span>a broken Milvus is invisible</span></div>
+<pre><code class="py">try:
+    await memory.store_if_new(user_id, fact)
+except Exception:
+    pass        # ← needs a comment saying why this is safe</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Logged</span><span>still non-fatal, now alertable</span></div>
+<pre><code class="py">try:
+    await memory.store_if_new(user_id, fact)
+except Exception:
+    log.warning("memory write failed; continuing",
+                exc_info=True)</code></pre></div>
+    </div>
+    <div class="read"><p>Swallowing is defensible only when the operation is genuinely optional and the failure genuinely non-fatal, such as writing a memory summary after the user already got their answer. A vector-memory layer that wraps <code>recall</code> and <code>store</code> in bare <code>except Exception: pass</code> has the right instinct (a Milvus outage should not fail a chat), but a permanently broken Milvus never shows up. One <code>log.warning(..., exc_info=True)</code> fixes that for free.</p></div>
+
+    <h3 id="s25-7">25.7 Cancellation is special</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>always re-raise CancelledError</span></div>
+<pre><code class="py">try:
+    await long_running()
+except asyncio.CancelledError:
+    await cleanup()
+    raise                       # ← ALWAYS re-raise
+except Exception:
+    ...</code></pre></div>
+    <div class="note trap"><span class="tag">Trap</span><p><code>asyncio.CancelledError</code> inherits from <code>BaseException</code>, not <code>Exception</code>, exactly so that <code>except Exception</code> does not swallow it (see the tree above). If you catch it explicitly and do not re-raise, task cancellation and shutdown break for the whole server.</p></div>
+  </section>
+
+  <!-- ═══════════════════════════ 26 ═══════════════════════════ -->
+  <section id="s26">
+    <h2><span class="num">26</span>Logging: stop using <code>print</code></h2>
+    <div class="read"><p><code>print</code> writes to stdout with no level, no timestamp, no module name, and no way to turn it off in production. Use the standard-library <code>logging</code> module.</p></div>
+
+    <h3 id="s26-1">26.1 Setup</h3>
+    <div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>utils/logging_config.py · once at startup</span></div>
+<pre><code class="py">import logging
+import sys
+
+def configure_logging(level: str = "INFO") -&gt; None:
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s %(levelname)-8s %(name)s:%(lineno)d — %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        stream=sys.stdout,
+    )
+    # Quiet down noisy third-party loggers
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("pymilvus").setLevel(logging.WARNING)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>top of every module</span></div>
+<pre><code class="py">import logging
+log = logging.getLogger(__name__)
+# __name__ → "src.agent.agent_loop"
+
+log.info("agent started")</code></pre></div>
+    </div>
+    <div class="read"><p>Using <code>__name__</code> means every line names its source module, and you can raise or lower the level per subsystem (as done above for <code>httpx</code>).</p></div>
+
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 360" style="min-width:880px" role="img"
+          aria-label="The logging pipeline. Your code calls log.info with a template and arguments. The logger, named after the module, checks the level; a record below the level is dropped and its arguments are never formatted. A record that passes goes to a handler, which decides where it goes, such as stdout. The formatter adds time, level, module and line, and fills in the arguments. The output is one text line, or with structlog one JSON object.">
+          <defs><marker id="p4f5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="40" width="170" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <text x="38" y="64" class="q-idx">1</text><text x="38" y="86" class="q-h">Call</text>
+          <text x="38" y="108" class="q-s">log.info(template, *args)</text><text x="38" y="125" class="q-s">not a string yet</text><text x="38" y="142" class="q-s">%s placeholders</text>
+          <rect x="216" y="40" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="232" y="64" class="q-idx">2</text><text x="232" y="86" class="q-h">Logger</text>
+          <text x="232" y="108" class="q-s">named by __name__</text><text x="232" y="125" class="q-s">src.agent.agent_loop</text><text x="232" y="142" class="q-s">level ≥ INFO passes</text>
+          <rect x="410" y="40" width="170" height="124" rx="12" class="x" stroke-width="1.3"/>
+          <text x="426" y="64" class="q-idx">3</text><text x="426" y="86" class="q-h">Handler</text>
+          <text x="426" y="108" class="q-s">where it goes</text><text x="426" y="125" class="q-s">stdout, file, or</text><text x="426" y="142" class="q-s">a log aggregator</text>
+          <rect x="604" y="40" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="620" y="64" class="q-idx">4</text><text x="620" y="86" class="q-h">Formatter</text>
+          <text x="620" y="108" class="q-s">adds time · level</text><text x="620" y="125" class="q-s">module · line</text><text x="620" y="142" class="q-s">fills in the args</text>
+          <rect x="808" y="40" width="170" height="124" rx="12" class="d" stroke-width="1.3"/>
+          <text x="824" y="64" class="q-idx">5</text><text x="824" y="86" class="q-h">Output</text>
+          <text x="824" y="108" class="q-s">one record, one line</text><text x="824" y="125" class="q-s">text or JSON</text><text x="824" y="142" class="q-s">searchable later</text>
+          <line x1="192" y1="102" x2="212" y2="102" class="q-ar" marker-end="url(#p4f5a)"/>
+          <line x1="386" y1="102" x2="406" y2="102" class="q-ar qs-ok" marker-end="url(#p4f5a)"/>
+          <line x1="580" y1="102" x2="600" y2="102" class="q-ar" marker-end="url(#p4f5a)"/>
+          <line x1="774" y1="102" x2="804" y2="102" class="q-ar" marker-end="url(#p4f5a)"/>
+          <!-- dropped path -->
+          <line x1="300" y1="164" x2="300" y2="226" class="q-as qs-w" marker-end="url(#p4f5a)"/>
+          <text x="312" y="200" class="q-s q-halo">DEBUG while level = INFO</text>
+          <rect x="22" y="230" width="364" height="62" rx="10" class="w" stroke-width="1.2"/>
+          <text x="40" y="254" class="q-t">Below the level → dropped</text>
+          <text x="40" y="276" class="q-s">%s args never formatted · an f-string already paid</text>
+          <!-- output -->
+          <line x1="893" y1="164" x2="893" y2="226" class="q-ar qs-d" marker-end="url(#p4f5a)"/>
+          <text x="881" y="200" class="q-s q-halo" text-anchor="end">write</text>
+          <rect x="410" y="230" width="570" height="112" rx="10" class="d" stroke-width="1.2"/>
+          <text x="428" y="254" class="q-t">What lands in the log</text>
+          <text x="428" y="276" class="q-cs">14:02:11 INFO     src.agent.agent_loop:88 — Retrieved 5 docs for u42</text>
+          <text x="428" y="302" class="q-s">with structlog, one JSON object per line:</text>
+          <text x="428" y="324" class="q-cs">{"event": "tool_executed", "tool": "calculator", "duration_ms": 42}</text>
+        </svg>
+      </div>
+      <figcaption><b>The level check happens before formatting.</b> That is why <code>%s</code> templates are cheaper than f-strings (26.3): a dropped DEBUG record never builds its string.</figcaption>
+    </figure>
+
+    <h3 id="s26-2">26.2 Levels</h3>
+    <div class="tbl"><table><thead><tr><th>Level</th><th>Use for</th></tr></thead><tbody>
+      <tr><td><code>DEBUG</code></td><td>Verbose tracing: full prompts, per-token detail</td></tr>
+      <tr><td><code>INFO</code></td><td>Normal operation: request started, tool called, N docs retrieved</td></tr>
+      <tr><td><code>WARNING</code></td><td>Degraded but working: Milvus unreachable, fell back to no RAG</td></tr>
+      <tr><td><code>ERROR</code></td><td>A request failed</td></tr>
+      <tr><td><code>CRITICAL</code></td><td>The service cannot continue</td></tr>
+    </tbody></table></div>
+
+    <h3 id="s26-3">26.3 Use lazy <code>%s</code> formatting, not f-strings</h3>
+    <div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Correct</span><span>formatted only if enabled</span></div>
+<pre><code class="py">log.info("Retrieved %d documents for user %s", len(docs), user_id)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Avoid</span><span>formatted on every call</span></div>
+<pre><code class="py">log.info(f"Retrieved {len(docs)} documents for user {user_id}")</code></pre></div>
+    </div>
+    <div class="read"><p>With placeholders the string is built only if the level is enabled. The fixed template also lets log tools group identical messages.</p></div>
+
+    <h3 id="s26-4">26.4 Logging exceptions</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>inside except: log.exception</span></div>
+<pre><code class="py">try:
+    ...
+except Exception:
+    log.exception("agent loop failed for user %s", user_id)
+    # log.exception() == log.error(..., exc_info=True) — includes the full traceback</code></pre></div>
+    <div class="read"><p>Inside an <code>except</code> block, prefer <code>log.exception</code> over <code>log.error</code>. An error log without a stack trace is nearly useless.</p></div>
+
+    <h3 id="s26-5">26.5 Never log secrets</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-bad">Never</span><span>the key ends up in the log store</span></div>
+<pre><code class="py">log.info("Using API key %s", settings.anthropic_api_key)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-good">Fine</span><span>last 4 characters only</span></div>
+<pre><code class="py">log.info("Anthropic client configured (key ...%s)",
+         settings.anthropic_api_key[-4:])</code></pre></div>
+    </div>
+    <div class="read"><p>The same goes for full user messages, retrieved documents and system prompts: all can hold PII. Log identifiers and counts, not payloads.</p></div>
+<div class="codeblock"><div class="code-h"><span class="lang-good">Good</span><span>ids and sizes</span></div>
+<pre><code class="py">log.info(
+    "agent request user=%s session=%s msg_len=%d history=%d",
+    request.user_id, request.session_id, len(request.message), len(request.history),
+)</code></pre></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Type secrets as <code>SecretStr</code> (<a href="part-2.html#s17">section 17</a>) for defence in depth: even a careless <code>log.info("settings=%s", settings)</code> prints <code>**********</code>.</p></div>
+
+    <h3 id="s26-6">26.6 Structured logging</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>uv add structlog</span></div>
+<pre><code class="py">import structlog
+
+log = structlog.get_logger()
+log.info("tool_executed", tool="calculator", duration_ms=42, user_id=user_id, ok=True)
+# → {"event": "tool_executed", "tool": "calculator", "duration_ms": 42, ...}</code></pre></div>
+    <div class="read"><p>For anything shipped to a log aggregator, JSON pays for itself: "p95 latency of the calculator tool" becomes a query, not a grep.</p></div>
+
+    <h3 id="s26-7">26.7 Request correlation</h3>
+    <div class="read"><p>Give each request an ID and attach it to every log line it produces, so one conversation can be followed across the agent loop, tool calls and retrieval.</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>ContextVar + middleware</span></div>
+<pre><code class="py">import uuid
+from contextvars import ContextVar
+
+request_id: ContextVar[str] = ContextVar(
+    "request_id", default="-")
+
+@app.middleware("http")
+async def add_request_id(request: Request, call_next):
+    rid = (request.headers.get("X-Request-ID")
+           or uuid.uuid4().hex[:12])
+    request_id.set(rid)
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = rid
+    return response</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">Node</span><span>AsyncLocalStorage</span></div>
+<pre><code class="js">import { AsyncLocalStorage } from "node:async_hooks";
+const als = new AsyncLocalStorage();
+
+app.use((req, res, next) =&gt; {
+  const rid = req.get("X-Request-ID")
+    ?? randomUUID().slice(0, 12);
+  res.set("X-Request-ID", rid);
+  als.run({ rid }, next);
+});</code></pre></div>
+    </div>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 300" style="min-width:880px" role="img"
+          aria-label="Two requests interleaved on one event loop. Request A sets its request id to a1f3, then awaits Claude. While A waits, request B runs and sets its id to 9c2e, then awaits. When A resumes, its log line still carries a1f3, and B later logs 9c2e. With a ContextVar each task sees its own value. With a plain module global, B's write would overwrite A's and A would log the wrong id.">
+          <defs><marker id="p4f6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <text x="200" y="24" class="q-cs">time on one event loop →</text>
+          <line x1="190" y1="34" x2="190" y2="182" class="q-life"/>
+          <!-- row A -->
+          <text x="22" y="66" class="q-t">Request A</text><text x="22" y="84" class="q-s">user u42</text>
+          <rect x="200" y="50" width="196" height="44" rx="10" class="c" stroke-width="1.3"/><text x="214" y="77" class="q-c">set rid = "a1f3"</text>
+          <line x1="400" y1="72" x2="586" y2="72" class="q-as qs-m" marker-end="url(#p4f6a)"/>
+          <text x="493" y="62" class="q-s q-halo" text-anchor="middle">await Claude</text>
+          <rect x="590" y="50" width="196" height="44" rx="10" class="q-okb" stroke-width="1.3"/><text x="604" y="77" class="q-c">log … rid=a1f3</text>
+          <!-- row B -->
+          <text x="22" y="146" class="q-t">Request B</text><text x="22" y="164" class="q-s">user u77</text>
+          <rect x="400" y="130" width="186" height="44" rx="10" class="c" stroke-width="1.3"/><text x="414" y="157" class="q-c">set rid = "9c2e"</text>
+          <line x1="590" y1="152" x2="776" y2="152" class="q-as qs-m" marker-end="url(#p4f6a)"/>
+          <text x="683" y="142" class="q-s q-halo" text-anchor="middle">await Claude</text>
+          <rect x="780" y="130" width="198" height="44" rx="10" class="q-okb" stroke-width="1.3"/><text x="794" y="157" class="q-c">log … rid=9c2e</text>
+          <!-- result cards -->
+          <rect x="22" y="206" width="470" height="62" rx="10" class="q-okb" stroke-width="1.2"/>
+          <text x="40" y="230" class="q-t qe-ok">ContextVar: each task sees its own value</text>
+          <text x="40" y="252" class="q-s">A still logs a1f3 after B has set 9c2e</text>
+          <rect x="510" y="206" width="470" height="62" rx="10" class="w" stroke-width="1.2"/>
+          <text x="528" y="230" class="q-t qe-w">Module global: the last writer wins</text>
+          <text x="528" y="252" class="q-s">A would log 9c2e, the wrong conversation</text>
+        </svg>
+      </div>
+      <figcaption><b>ContextVar is async-safe thread-local storage.</b> Hundreds of requests interleave on one event loop; each coroutine still reads its own request id.</figcaption>
+    </figure>
+    <div class="read"><p>When a Claude call fails, also log Anthropic's request id so their support can trace it end to end:</p></div>
+<div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>log the provider's id too</span></div>
+<pre><code class="py">log.error("anthropic call failed request_id=%s", response._request_id)</code></pre></div>
+  </section>
+
+  <!-- ═══════════════════════════ 27 ═══════════════════════════ -->
+  <section id="s27">
+    <h2><span class="num">27</span>Testing with pytest</h2>
+    <div class="read"><p><code>pytest</code> plus <code>pytest-asyncio</code> is the standard pairing, roughly what Jest or Vitest is for you today.</p></div>
+
+    <h3 id="s27-1">27.1 Basics</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>tests/test_calculator.py</span></div>
+<pre><code class="py">from src.tools.calculator import calculator
+
+def test_basic_arithmetic():
+    assert calculator.invoke({"expression": "2 + 3"}) == "5"
+
+def test_rejects_code_injection():
+    evil = "__import__('os').system('ls')"
+    result = calculator.invoke({"expression": evil})
+    assert result.startswith("Calculation error")</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">Vitest / Jest</span><span>calculator.test.ts</span></div>
+<pre><code class="js">import { calculator } from "../src/tools/calculator";
+
+test("basic arithmetic", () =&gt; {
+  const r = calculator.invoke({ expression: "2 + 3" });
+  expect(r).toBe("5");
+});
+
+test("rejects code injection", () =&gt; {
+  const evil = "process.exit()";
+  const r = calculator.invoke({ expression: evil });
+  expect(r.startsWith("Calculation error")).toBe(true);
+});</code></pre></div>
+    </div>
+<div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>everyday flags</span></div>
+<pre><code class="sh">pytest                        # run everything
+pytest tests/test_calculator.py -v
+pytest -k "injection"         # run tests whose name matches
+pytest -x                     # stop at the first failure
+pytest --lf                   # re-run only last-failed</code></pre></div>
+    <div class="note js"><span class="tag">If you know JS</span><p>No <code>expect().toBe()</code>. Plain <code>assert</code> is enough: pytest rewrites it so a failure shows both sides of the comparison. Test files are found by name (<code>test_*.py</code>), and test functions by the <code>test_</code> prefix.</p></div>
+
+    <h3 id="s27-2">27.2 Testing async code</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>an async test</span></div>
+<pre><code class="py">import pytest
+
+@pytest.mark.asyncio
+async def test_embedding_dimensions():
+    from src.rag.embeddings import EmbeddingClient
+    vec = await EmbeddingClient().embed("hello world")
+    assert len(vec) == 1024</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-py">pyproject.toml</span><span>set once, drop the decorator</span></div>
+<pre><code class="toml">[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]</code></pre></div>
+    </div>
+
+    <h3 id="s27-3">27.3 Fixtures: pytest's dependency injection</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>tests/conftest.py · visible to every test file</span></div>
+<pre><code class="py">import pytest
+from src.schemas.request import AgentRequest
+
+@pytest.fixture
+def sample_request() -&gt; AgentRequest:
+    return AgentRequest(
+        user_id="test_user",
+        session_id="test_session",
+        message="What is 15% of 340?",
+        history=[],
+    )
+
+@pytest.fixture
+async def client():
+    from httpx import AsyncClient, ASGITransport
+    from src.main import app
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c            # anything after yield is teardown
+
+
+def test_request_validation(sample_request):     # fixture injected by parameter name
+    assert sample_request.user_id == "test_user"</code></pre></div>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 260" style="min-width:880px" role="img"
+          aria-label="Fixture lifecycle. pytest finds fixtures in conftest.py. When a test names a fixture as a parameter, pytest runs the fixture's code up to yield, which is setup. The yielded value is passed into the test. After the test returns, even if it failed, pytest runs the code after yield, which is teardown. The scope argument decides how often setup and teardown run: around every test by default, once per module, or once per session.">
+          <defs><marker id="p4f7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <rect x="22" y="40" width="196" height="112" rx="12" class="d" stroke-width="1.3"/>
+          <circle cx="44" cy="64" r="11" class="qd-d"/><text x="44" y="68" class="q-n" text-anchor="middle">1</text><text x="64" y="69" class="q-h">conftest.py</text>
+          <text x="40" y="96" class="q-s">shared fixtures for</text><text x="40" y="114" class="q-s">every test file</text><text x="40" y="132" class="q-s">no import needed</text>
+          <rect x="276" y="40" width="196" height="112" rx="12" class="c" stroke-width="1.3"/>
+          <circle cx="298" cy="64" r="11" class="qd-c"/><text x="298" y="68" class="q-n" text-anchor="middle">2</text><text x="318" y="69" class="q-h">Setup</text>
+          <text x="294" y="96" class="q-s">code before yield</text><text x="294" y="114" class="q-s">opens AsyncClient</text><text x="294" y="132" class="q-s">on the ASGI app</text>
+          <rect x="530" y="40" width="196" height="112" rx="12" class="c" stroke-width="2.2"/>
+          <circle cx="552" cy="64" r="11" class="qd-c"/><text x="552" y="68" class="q-n" text-anchor="middle">3</text><text x="572" y="69" class="q-h">Test body</text>
+          <text x="548" y="96" class="q-s">test_health(client)</text><text x="548" y="114" class="q-s">gets the yielded c</text><text x="548" y="132" class="q-s">runs its asserts</text>
+          <rect x="784" y="40" width="196" height="112" rx="12" class="q-okb" stroke-width="1.3"/>
+          <circle cx="806" cy="64" r="11" class="qd-ok"/><text x="806" y="68" class="q-n" text-anchor="middle">4</text><text x="826" y="69" class="q-h qe-ok">Teardown</text>
+          <text x="802" y="96" class="q-s">code after yield</text><text x="802" y="114" class="q-s">async with closes c</text><text x="802" y="132" class="q-s">runs even on failure</text>
+          <line x1="218" y1="104" x2="272" y2="104" class="q-ar" marker-end="url(#p4f7a)"/>
+          <text x="245" y="94" class="q-s q-halo" text-anchor="middle">by name</text>
+          <line x1="472" y1="104" x2="526" y2="104" class="q-ar" marker-end="url(#p4f7a)"/>
+          <text x="499" y="94" class="q-s q-halo" text-anchor="middle">yield c</text>
+          <line x1="726" y1="104" x2="780" y2="104" class="q-as" marker-end="url(#p4f7a)"/>
+          <text x="753" y="94" class="q-s q-halo" text-anchor="middle">returns</text>
+          <rect x="22" y="180" width="958" height="58" rx="10" class="k" stroke-width="1.1"/>
+          <text x="40" y="203" class="q-t">scope= decides how often steps 2 and 4 run</text>
+          <text x="40" y="224" class="q-s">"function" (default): around every test · "module": once per file · "session": once per pytest run, e.g. one shared DB</text>
+        </svg>
+      </div>
+      <figcaption><b>A fixture is a function with a pause.</b> Everything before <code>yield</code> is <code>beforeEach</code>, everything after is <code>afterEach</code>, and the test asks for it just by naming a parameter.</figcaption>
+    </figure>
+
+    <h3 id="s27-4">27.4 Parametrised tests</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>one test, many cases</span></div>
+<pre><code class="py">@pytest.mark.parametrize("expression,expected", [
+    ("2 + 3",        "5"),
+    ("10 / 4",       "2.5"),
+    ("2 ** 8",       "256"),
+    ("(100 - 20)/4", "20.0"),
+])
+def test_calculator_cases(expression, expected):
+    result = calculator.invoke({"expression": expression})
+    assert result == expected
+
+
+@pytest.mark.parametrize("evil", [
+    "__import__('os').system('ls')",
+    "open('/etc/passwd').read()",
+    "1 if exec('import os') else 2",
+])
+def test_calculator_blocks_evil(evil):
+    result = calculator.invoke({"expression": evil})
+    assert result.startswith("Calculation error")</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">Vitest / Jest</span><span>test.each</span></div>
+<pre><code class="js">test.each([
+  ["2 + 3", "5"],
+  ["10 / 4", "2.5"],
+  ["2 ** 8", "256"],
+])("%s = %s", (expression, expected) =&gt; {
+  expect(calculator.invoke({ expression })).toBe(expected);
+});</code></pre></div>
+    </div>
+    <div class="read"><p>Each tuple is reported as its own test, so a failure names the exact input.</p></div>
+
+    <h3 id="s27-5">27.5 Mocking the LLM</h3>
+    <div class="read"><p>Tests must not hit the real Anthropic API: it is slow, non-deterministic and costs money. Script the model's replies instead.</p></div>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>AsyncMock + side_effect</span></div>
+<pre><code class="py">from unittest.mock import AsyncMock, patch
+from langchain_core.messages import AIMessage
+
+@pytest.mark.asyncio
+async def test_agent_loop_calls_calculator(sample_request):
+    fake_planner = AsyncMock()
+    fake_planner.ainvoke.side_effect = [
+        AIMessage(
+            content="",
+            tool_calls=[{
+                "name": "calculator",
+                "args": {"expression": "340*0.15"},
+                "id": "tc_1",
+            }],
+            usage_metadata={"total_tokens": 100},
+        ),
+        AIMessage(content="51.0", tool_calls=[],
+                  usage_metadata={"total_tokens": 150}),
+    ]
+
+    with patch("src.agent.agent_loop.llm") as mock_llm:
+        mock_llm.bind_tools.return_value = fake_planner
+        tokens = [t async for t in run(sample_request)]
+
+    assert "51" in "".join(tokens)</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-js">Vitest</span><span>vi.mock + mockResolvedValueOnce</span></div>
+<pre><code class="js">vi.mock("../src/agent/llm");
+
+const fakePlanner = { ainvoke: vi.fn() };
+fakePlanner.ainvoke
+  .mockResolvedValueOnce(
+    toolCall("calculator", "340*0.15"))
+  .mockResolvedValueOnce(finalAnswer("51.0"));
+
+llm.bindTools.mockReturnValue(fakePlanner);
+
+const tokens = [];
+for await (const t of run(sampleRequest)) {
+  tokens.push(t);
+}
+expect(tokens.join("")).toContain("51");</code></pre></div>
+    </div>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 640" style="min-width:880px" role="img"
+          aria-label="A scripted ReAct loop under test. The test patches the agent loop module's llm so bind_tools returns a fake planner, then calls run with the sample request. The agent loop calls ainvoke on the fake planner, which returns the first side_effect item: a tool call for calculator. The loop runs the real calculator tool with 340 times 0.15 and gets 51.0. It calls ainvoke again with the tool result, and the fake returns the second side_effect item: a final answer 51.0 with no tool calls. The loop yields tokens back to the test, which asserts that 51 is in the output.">
+          <defs><marker id="p4f8a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- lanes -->
+          <rect x="40" y="16" width="180" height="48" rx="12" class="k" stroke-width="1.4"/><text x="130" y="38" class="q-t" text-anchor="middle">Test</text><text x="130" y="55" class="q-s" text-anchor="middle">pytest function</text>
+          <rect x="290" y="16" width="180" height="48" rx="12" class="c" stroke-width="1.4"/><text x="380" y="38" class="q-t" text-anchor="middle">run()</text><text x="380" y="55" class="q-s" text-anchor="middle">your agent loop</text>
+          <rect x="540" y="16" width="180" height="48" rx="12" class="m" stroke-width="1.4"/><text x="630" y="38" class="q-t" text-anchor="middle">fake_planner</text><text x="630" y="55" class="q-s" text-anchor="middle">AsyncMock, not Claude</text>
+          <rect x="790" y="16" width="180" height="48" rx="12" class="x" stroke-width="1.4"/><text x="880" y="38" class="q-t" text-anchor="middle">calculator</text><text x="880" y="55" class="q-s" text-anchor="middle">the real tool</text>
+          <line x1="130" y1="64" x2="130" y2="556" class="q-life"/><line x1="380" y1="64" x2="380" y2="556" class="q-life"/><line x1="630" y1="64" x2="630" y2="556" class="q-life"/><line x1="880" y1="64" x2="880" y2="556" class="q-life"/>
+          <!-- 1 local -->
+          <rect x="22" y="80" width="250" height="64" rx="10" class="k" stroke-width="1.2"/>
+          <circle cx="40" cy="98" r="9" class="qd-k"/><text x="40" y="102" class="q-n" text-anchor="middle">1</text>
+          <text x="56" y="102" class="q-t">patch the module's llm</text>
+          <text x="38" y="130" class="q-c">bind_tools → fake_planner</text>
+          <!-- 2 -->
+          <circle cx="144" cy="168" r="9" class="q-dot"/><text x="144" y="172" class="q-n" text-anchor="middle">2</text>
+          <text x="160" y="172" class="q-l q-halo">run(sample_request)</text>
+          <line x1="130" y1="184" x2="376" y2="184" class="q-ar" marker-end="url(#p4f8a)"/>
+          <!-- 3 -->
+          <circle cx="394" cy="210" r="9" class="qd-m"/><text x="394" y="214" class="q-n" text-anchor="middle">3</text>
+          <text x="410" y="214" class="q-l q-halo">ainvoke(messages)</text>
+          <line x1="380" y1="226" x2="626" y2="226" class="q-ar qs-m" marker-end="url(#p4f8a)"/>
+          <text x="608" y="252" class="q-l q-halo" text-anchor="end">side_effect[0] → tool_calls=[calculator]</text>
+          <line x1="626" y1="262" x2="384" y2="262" class="q-as qs-m" marker-end="url(#p4f8a)"/>
+          <!-- 4 -->
+          <circle cx="394" cy="290" r="9" class="qd-x"/><text x="394" y="294" class="q-n" text-anchor="middle">4</text>
+          <text x="410" y="294" class="q-l q-halo">invoke {"expression": "340*0.15"}</text>
+          <line x1="380" y1="306" x2="876" y2="306" class="q-ar qs-x" marker-end="url(#p4f8a)"/>
+          <text x="858" y="332" class="q-l q-halo" text-anchor="end">"51.0"</text>
+          <line x1="876" y1="342" x2="384" y2="342" class="q-as qs-x" marker-end="url(#p4f8a)"/>
+          <!-- 5 -->
+          <circle cx="394" cy="370" r="9" class="qd-m"/><text x="394" y="374" class="q-n" text-anchor="middle">5</text>
+          <text x="410" y="374" class="q-l q-halo">ainvoke(messages + ToolMessage)</text>
+          <line x1="380" y1="386" x2="626" y2="386" class="q-ar qs-m" marker-end="url(#p4f8a)"/>
+          <text x="608" y="412" class="q-l q-halo" text-anchor="end">side_effect[1] → "51.0", no tool_calls</text>
+          <line x1="626" y1="422" x2="384" y2="422" class="q-as qs-m" marker-end="url(#p4f8a)"/>
+          <!-- 6 leftward -->
+          <circle cx="362" cy="450" r="9" class="qd-c"/><text x="362" y="454" class="q-n" text-anchor="middle">6</text>
+          <text x="346" y="454" class="q-l q-halo" text-anchor="end">yield tokens</text>
+          <line x1="376" y1="466" x2="134" y2="466" class="q-as qs-c" marker-end="url(#p4f8a)"/>
+          <!-- 7 local -->
+          <rect x="22" y="488" width="280" height="56" rx="10" class="q-okb" stroke-width="1.2"/>
+          <circle cx="40" cy="506" r="9" class="qd-ok"/><text x="40" y="510" class="q-n" text-anchor="middle">7</text>
+          <text x="56" y="510" class="q-t qe-ok">assert</text>
+          <text x="38" y="532" class="q-c">"51" in "".join(tokens)</text>
+          <!-- summary -->
+          <rect x="22" y="568" width="470" height="54" rx="10" class="q-okb" stroke-width="1.2"/>
+          <text x="40" y="590" class="q-t qe-ok">A whole ReAct turn, deterministic</text>
+          <text x="40" y="609" class="q-s">side_effect as a list returns one item per await, in order</text>
+          <rect x="510" y="568" width="470" height="54" rx="10" class="g" stroke-width="1.2"/>
+          <text x="528" y="590" class="q-t">Patch where it is looked up</text>
+          <text x="528" y="609" class="q-s">"src.agent.agent_loop.llm", not the SDK's own module</text>
+        </svg>
+      </div>
+      <figcaption><b>Mock the model, keep everything else real.</b> The fake planner plays Claude for two turns; the tool dispatch, the result pairing and the streaming loop are the real code under test.</figcaption>
+    </figure>
+    <div class="read"><p><code>AsyncMock</code> is the async-aware <code>MagicMock</code>: awaiting its methods works. <code>side_effect</code> as a list returns each item on successive calls, which is exactly how you script a multi-turn loop.</p></div>
+
+    <h3 id="s27-6">27.6 Testing FastAPI endpoints</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-py">Python</span><span>uses the client fixture from 27.3</span></div>
+<pre><code class="py">@pytest.mark.asyncio
+async def test_health(client):
+    r = await client.get("/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+@pytest.mark.asyncio
+async def test_chat_rejects_empty_message(client):
+    r = await client.post("/v1/agent/chat", json={
+        "user_id": "u1", "session_id": "s1", "message": "",
+    })
+    assert r.status_code == 422     # Pydantic min_length=1 rejected it</code></pre></div>
+    <div class="note js"><span class="tag">If you know JS</span><p><code>ASGITransport</code> is supertest: requests go straight into the app in-process, no port, no server.</p></div>
+
+    <h3 id="s27-7">27.7 What to test in an agent service</h3>
+    <div class="read"><p>You cannot assert on Claude's prose. Test the deterministic parts around it.</p></div>
+    <div class="tbl"><table><thead><tr><th>Layer</th><th>Test</th></tr></thead><tbody>
+      <tr><td>Guardrails</td><td>known-bad inputs are blocked; known-good pass; PII is redacted</td></tr>
+      <tr><td>Tools</td><td>correct results; injection attempts rejected; errors return strings, not raises</td></tr>
+      <tr><td><code>TokenBudget</code></td><td>trimming keeps the SystemMessage and never orphans a <code>ToolMessage</code></td></tr>
+      <tr><td>Schemas</td><td>invalid payloads produce 422</td></tr>
+      <tr><td>Chunking</td><td>overlap and boundaries behave; empty and huge inputs handled</td></tr>
+      <tr><td>Agent loop (mocked LLM)</td><td>tool dispatch, unknown-tool fallback, iteration cap, tool-result pairing</td></tr>
+      <tr><td>Retrieval</td><td>score threshold filtering, <code>top_k</code> respected, empty results tolerated</td></tr>
+    </tbody></table></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Add a regression test every time you fix a bug. It is the highest-value test you will write.</p></div>
+
+    <h3 id="s27-8">27.8 Coverage</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>pytest-cov</span></div>
+<pre><code class="sh">uv add --dev pytest-cov
+uv run pytest --cov=src --cov-report=term-missing</code></pre></div>
+    <div class="read"><p>Aim for meaningful coverage of guardrails, tools and budget logic rather than a global percentage.</p></div>
+  </section>
+
+  <!-- ═══════════════════════════ 28 ═══════════════════════════ -->
+  <section id="s28">
+    <h2><span class="num">28</span>Code quality tooling: ruff, ty, pre-commit</h2>
+    <div class="read"><p>The Python versions of your ESLint / Prettier / tsc / husky pipeline.</p></div>
+    <figure>
+      <div class="fig">
+        <svg class="v2" viewBox="0 0 1000 270" style="min-width:880px" role="img"
+          aria-label="The quality pipeline in five steps: edit your files, run ruff to format and lint, run a type checker such as pyright or ty, let pre-commit hooks run on git commit, and let CI run tests with coverage, pip-audit and detect-secrets. Under each step is the JS tool it replaces: format on save, Prettier plus ESLint, tsc, husky with lint-staged, and GitHub Actions. If a pre-commit hook finds a private key or a lint error, the commit is blocked and you go back to editing.">
+          <defs><marker id="p4f9a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="q-ah"/></marker></defs>
+          <!-- recovery path above -->
+          <path d="M689,60 V32 H107 V56" class="q-as qs-w" marker-end="url(#p4f9a)"/>
+          <text x="398" y="27" class="q-s q-halo" text-anchor="middle">commit blocked (key found, lint fails) → fix and commit again</text>
+          <rect x="22" y="60" width="170" height="124" rx="12" class="c" stroke-width="1.3"/>
+          <text x="38" y="84" class="q-idx">1</text><text x="38" y="106" class="q-h">Edit</text>
+          <text x="38" y="128" class="q-s">your .py files</text><text x="38" y="145" class="q-s">editor runs ruff</text><text x="38" y="162" class="q-s">on save</text>
+          <rect x="216" y="60" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="232" y="84" class="q-idx">2</text><text x="232" y="106" class="q-h">ruff</text>
+          <text x="232" y="128" class="q-s">format (replaces black)</text><text x="232" y="145" class="q-s">check --fix (lint)</text><text x="232" y="162" class="q-s">E W F I B ASYNC S UP</text>
+          <rect x="410" y="60" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="426" y="84" class="q-idx">3</text><text x="426" y="106" class="q-h">Type check</text>
+          <text x="426" y="128" class="q-s">uvx pyright src/</text><text x="426" y="145" class="q-s">or uvx ty check src/</text><text x="426" y="162" class="q-s">(ty: fastest, beta)</text>
+          <rect x="604" y="60" width="170" height="124" rx="12" class="k" stroke-width="1.3"/>
+          <text x="620" y="84" class="q-idx">4</text><text x="620" y="106" class="q-h">pre-commit</text>
+          <text x="620" y="128" class="q-s">ruff + ruff-format</text><text x="620" y="145" class="q-s">detect-private-key</text><text x="620" y="162" class="q-s">large files, conflicts</text>
+          <rect x="808" y="60" width="170" height="124" rx="12" class="q-okb" stroke-width="1.4"/>
+          <text x="824" y="84" class="q-idx qe-ok">5</text><text x="824" y="106" class="q-h qe-ok">CI</text>
+          <text x="824" y="128" class="q-s">pytest --cov</text><text x="824" y="145" class="q-s">pip-audit (CVEs)</text><text x="824" y="162" class="q-s">detect-secrets</text>
+          <line x1="192" y1="122" x2="212" y2="122" class="q-ar" marker-end="url(#p4f9a)"/>
+          <line x1="386" y1="122" x2="406" y2="122" class="q-ar" marker-end="url(#p4f9a)"/>
+          <line x1="580" y1="122" x2="600" y2="122" class="q-ar" marker-end="url(#p4f9a)"/>
+          <line x1="774" y1="122" x2="804" y2="122" class="q-ar qs-ok" marker-end="url(#p4f9a)"/>
+          <!-- JS row -->
+          <text x="22" y="208" class="q-s">what it replaces in a JS repo</text>
+          <rect x="22" y="218" width="170" height="36" rx="18" class="u" stroke-width="1.2"/><text x="107" y="241" class="q-s" text-anchor="middle">format on save</text>
+          <rect x="216" y="218" width="170" height="36" rx="18" class="u" stroke-width="1.2"/><text x="301" y="241" class="q-s" text-anchor="middle">Prettier + ESLint</text>
+          <rect x="410" y="218" width="170" height="36" rx="18" class="u" stroke-width="1.2"/><text x="495" y="241" class="q-s" text-anchor="middle">tsc --noEmit</text>
+          <rect x="604" y="218" width="170" height="36" rx="18" class="u" stroke-width="1.2"/><text x="689" y="241" class="q-s" text-anchor="middle">husky + lint-staged</text>
+          <rect x="808" y="218" width="170" height="36" rx="18" class="u" stroke-width="1.2"/><text x="893" y="241" class="q-s" text-anchor="middle">GitHub Actions</text>
+        </svg>
+      </div>
+      <figcaption><b>Same pipeline, fewer tools.</b> ruff does the jobs of Prettier and ESLint in one binary; pre-commit is the gate that stops a leaked key before it ever reaches git history.</figcaption>
+    </figure>
+
+    <h3 id="s28-1">28.1 <code>ruff</code>: linter and formatter in one</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>install and run</span></div>
+<pre><code class="sh">uv add --dev ruff
+
+uv run ruff check src/          # lint
+uv run ruff check --fix src/    # auto-fix what it can
+uv run ruff format src/         # format (replaces black)
+
+# or without adding it as a dependency at all:
+uvx ruff check src/</code></pre></div>
+<div class="codeblock"><div class="code-h"><span class="lang-py">pyproject.toml</span><span>a sensible rule set</span></div>
+<pre><code class="toml">[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "E", "W",    # pycodestyle
+  "F",         # pyflakes — unused imports, undefined names
+  "I",         # isort — import ordering
+  "B",         # bugbear — real bug patterns, including mutable default args
+  "ASYNC",     # async-specific pitfalls (blocking calls in async def!)
+  "S",         # bandit — security lint
+  "UP",        # pyupgrade — modernise syntax
+]
+ignore = ["E501"]        # line length is handled by the formatter
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]     # assert is fine in tests</code></pre></div>
+    <div class="note tip"><span class="tag">Do this</span><p>Keep <code>ASYNC</code> and <code>S</code> on. <code>ASYNC</code> catches <code>time.sleep</code> and <code>requests.get</code> inside <code>async def</code>, the blocking-the-event-loop bug from <a href="part-3.html#s22">section 22</a>. <code>S</code> flags <code>eval</code>, <code>subprocess(shell=True)</code>, hardcoded passwords and <code>yaml.load</code>.</p></div>
+
+    <h3 id="s28-2">28.2 Type checking</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>pick one</span></div>
+<pre><code class="sh">uvx pyright src/        # safe default
+uvx ty check src/       # fastest; beta</code></pre></div>
+    <div class="read"><p>See <a href="part-2.html#s15">section 15</a> for the comparison and a starter config.</p></div>
+
+    <h3 id="s28-3">28.3 Pre-commit hooks</h3>
+    <div class="pair">
+      <div class="codeblock"><div class="code-h"><span class="lang-py">YAML</span><span>.pre-commit-config.yaml</span></div>
+<pre><code class="toml">repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+      # blocks committing a key:
+      - id: detect-private-key
+      - id: check-merge-conflict</code></pre></div>
+      <div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>install the git hook once</span></div>
+<pre><code class="sh">uv tool install pre-commit
+pre-commit install</code></pre></div>
+    </div>
+    <div class="read"><p><code>detect-private-key</code> alone justifies the setup.</p></div>
+
+    <h3 id="s28-4">28.4 Dependency and secret scanning</h3>
+<div class="codeblock"><div class="code-h"><span class="lang-sh">Shell</span><span>run both in CI</span></div>
+<pre><code class="sh">uvx pip-audit                    # CVEs in your installed packages
+uv export --format requirements-txt | uvx pip-audit -r -   # audit the lock file
+
+uvx detect-secrets scan &gt; .secrets.baseline</code></pre></div>
+    <div class="note js"><span class="tag">If you know JS</span><p><code>pip-audit</code> is <code>npm audit</code>. Supply-chain issues and committed credentials are the two failure modes most likely to actually hurt you.</p></div>
+
+    <div class="keys">
+      <div class="key"><b>Catch narrow, keep the cause</b>Most-specific <code>except</code> first; fail fast on 400/401, retry 429/5xx. <code>raise ... from exc</code> keeps the cause; always re-raise <code>CancelledError</code>.</div>
+      <div class="key"><b>Log, don't print</b><code>getLogger(__name__)</code>, <code>%s</code> templates, <code>log.exception</code> in handlers, ids not payloads, never secrets.</div>
+      <div class="key"><b>Mock Claude, test the rest</b>Fixtures inject setup and teardown; <code>AsyncMock.side_effect</code> scripts a multi-turn loop.</div>
+      <div class="key"><b>One tool chain</b>ruff → pyright or ty → pre-commit → CI with pip-audit and detect-secrets.</div>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next part">
+    <a class="prev" href="part-3.html"><small>← Part 3</small>Async and concurrency</a>
+    <a class="next" href="part-5.html"><small>Part 5 →</small>Security</a>
+  </nav>
+</main>
+<script src="hl.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>
