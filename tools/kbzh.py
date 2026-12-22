@@ -23,7 +23,7 @@ MASKS = [('fig', re.compile(r'<svg\b.*?</svg>', re.S)), ('code', re.compile(r'<p
          ('x', re.compile(r'<div class="kb-(?:guide|upd)"[^>]*>.*?</div>|<div class="kb-panel zh">.*?</div>|<div class="kb-pills">.*?</div>', re.S)),
          ('x', re.compile(r'<span class="kb-pt">.*?</span>\s*<div class="kb-chhead">.*?</div>', re.S)),
          ('h', re.compile(r'<h3\b[^>]*>.*?</h3>', re.S))]
-SRC = re.compile(r'(<details class="src"[^>]*>\s*<summary\b.*?</summary>)(.*?)(</details>)', re.S)
+SRC = re.compile(r'(<details class="src"[^>]*>\s*<summary\b[^>]*>\s*Sources for this (?:chapter|appendix|reference)\s*</summary>)(.*?)(</details>)', re.S)
 OPEN = re.compile(r'<(p|li|td|th|figcaption|dt|dd|h4|summary)\b([^>]*)>|<(div) (class="key")>')
 BLOCK_INSIDE = re.compile(r'<(?:p|div|ul|ol|table|pre|figure|h[1-6]|section|blockquote|details|dl|li|td|th|tr|dt|dd)\b|\x00')
 PASS = r'</?(?:span|kbd|sup|sub|wbr|br|small|mark)\b[^>]*>'
